@@ -1,0 +1,88 @@
+/**
+ * Calls Claude with the user's own Anthropic key. Model is fixed to Claude Sonnet 5.5.
+ * Server-side fallbacks are on: if Sonnet 5.5's safety classifier declines a request,
+ * the API retries it on a fallback model instead of returning a refusal.
+ */
+import Anthropic from '@anthropic-ai/sdk'
+import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
+import { z } from 'zod'
+
+export const MODEL = 'claude-sonnet-5-5'
+
+export class Refused extends Error {}
+
+const Nutrition = z.object({
+  name: z.string().describe('食物名稱，繁體中文，多樣食物用頓號分開'),
+  unit: z.string().describe('這些營養數字對應的份量，例如「1 份」、「100 g」'),
+  protein: z.number().describe('蛋白質 g'),
+  carbs: z.number().describe('碳水化合物 g'),
+  fat: z.number().describe('脂肪 g'),
+  kcal: z.number().describe('熱量 kcal'),
+  note: z.string().describe('一句話說明估算的不確定處，繁體中文'),
+})
+
+const Advice = z.object({
+  tips: z.array(z.string()).describe('2 到 3 點具體建議，每點一句，繁體中文'),
+})
+
+export type Nutrition = z.infer<typeof Nutrition>
+export type Advice = z.infer<typeof Advice>
+
+type Image = { data: string; mediaType: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif' }
+
+const img = (i: Image) =>
+  ({ type: 'image', source: { type: 'base64', media_type: i.mediaType, data: i.data } }) as const
+
+async function ask<T extends z.ZodType>(
+  apiKey: string,
+  schema: T,
+  content: Anthropic.Beta.BetaContentBlockParam[],
+): Promise<z.infer<T>> {
+  const client = new Anthropic({ apiKey })
+  const msg = await client.beta.messages.parse({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'medium', format: betaZodOutputFormat(schema) },
+    messages: [{ role: 'user', content }],
+  })
+  if (msg.stop_reason === 'refusal') throw new Refused('refusal')
+  if (msg.parsed_output == null) throw new Error('no-output')
+  return msg.parsed_output as z.infer<T>
+}
+
+export function estimateMeal(apiKey: string, image: Image): Promise<Nutrition> {
+  return ask(apiKey, Nutrition, [
+    img(image),
+    {
+      type: 'text',
+      text: '這是一份餐點的照片。估算整份的營養：蛋白質、碳水、脂肪（公克）和熱量（大卡）。看不清楚的部分用台灣常見份量估計。',
+    },
+  ])
+}
+
+export function readLabel(apiKey: string, image: Image): Promise<Nutrition> {
+  return ask(apiKey, Nutrition, [
+    img(image),
+    {
+      type: 'text',
+      text: '這是食品包裝上的營養標示。讀出產品名稱、每一份的份量，以及每一份的蛋白質、碳水、脂肪和熱量。只照標示上的數字，不要自己估。',
+    },
+  ])
+}
+
+export function checkForm(
+  apiKey: string,
+  frames: string[],
+  lift: string,
+  set: string,
+): Promise<Advice> {
+  return ask(apiKey, Advice, [
+    ...frames.map((data) => img({ data, mediaType: 'image/jpeg' })),
+    {
+      type: 'text',
+      text: `這 3 張是同一組「${lift}」的側面錄影截圖（開始、中間、結束）。${set}\n從畫面看得到的地方給 2 到 3 點動作建議，例如槓鈴路徑、關節角度、身體穩定。看不出來的就不要猜。`,
+    },
+  ])
+}

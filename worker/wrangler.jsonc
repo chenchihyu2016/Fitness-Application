@@ -1,0 +1,15 @@
+{
+  "name": "fitness-application",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // The built Vue app (yarn build -> dist/) is served by the same Worker.
+  // Unknown paths fall back to index.html; /api/* always reaches the Worker code first.
+  "assets": {
+    "directory": "../dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  }
+  // To store AI keys, create a KV namespace and add it here (see README):
+  // "kv_namespaces": [{ "binding": "AI_KEYS", "id": "<your KV namespace id>" }]
+}

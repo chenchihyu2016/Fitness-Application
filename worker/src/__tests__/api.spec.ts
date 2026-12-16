@@ -1,0 +1,63 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { handleApi, type Env } from '../index'
+
+const post = (path: string, body: unknown, token = 'tok') =>
+  new Request(`https://app.test${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+
+function memoryKv() {
+  const m = new Map<string, string>()
+  return {
+    store: m,
+    kv: {
+      get: async (k: string) => m.get(k) ?? null,
+      put: async (k: string, v: string) => void m.set(k, v),
+    } as unknown as KVNamespace,
+  }
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+function signedInAs(sub: string, aud = 'client-1') {
+  vi.stubGlobal('fetch', async () => Response.json({ sub, aud }))
+}
+
+describe('API', () => {
+  it('reports what is set up', async () => {
+    const res = await handleApi(new Request('https://app.test/api/health'), {}, '/api/health')
+    expect(await res.json()).toEqual({ ok: true, google: false, keyStore: false })
+  })
+
+  it('rejects requests without a Google sign-in for this app', async () => {
+    signedInAs('u1', 'some-other-app')
+    const env: Env = { GOOGLE_CLIENT_ID: 'client-1' }
+    const res = await handleApi(post('/api/ai/meal', {}), env, '/api/ai/meal')
+    expect(res.status).toBe(401)
+  })
+
+  it('stores the key encrypted', async () => {
+    signedInAs('u1')
+    const { kv, store } = memoryKv()
+    const env: Env = { GOOGLE_CLIENT_ID: 'client-1', KEY_ENCRYPTION_SECRET: 's', AI_KEYS: kv }
+    const res = await handleApi(
+      post('/api/ai/key', { provider: 'claude', key: 'sk-test' }),
+      env,
+      '/api/ai/key',
+    )
+    expect(res.status).toBe(200)
+    const saved = store.get('key:u1:claude') ?? ''
+    expect(saved.startsWith('v1.')).toBe(true)
+    expect(saved).not.toContain('sk-test')
+  })
+
+  it('says when no key is saved yet', async () => {
+    signedInAs('u1')
+    const { kv } = memoryKv()
+    const env: Env = { GOOGLE_CLIENT_ID: 'client-1', KEY_ENCRYPTION_SECRET: 's', AI_KEYS: kv }
+    const res = await handleApi(post('/api/ai/meal', {}), env, '/api/ai/meal')
+    expect(res.status).toBe(412)
+  })
+})

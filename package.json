@@ -1,0 +1,46 @@
+{
+  "name": "fitness-application",
+  "private": true,
+  "packageManager": "yarn@1.22.22",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vue-tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"{src,worker}/**/*.{ts,vue,css}\"",
+    "dev:server": "NODE_OPTIONS=--use-system-ca wrangler dev --config worker/wrangler.jsonc --ip 0.0.0.0",
+    "deploy": "yarn build && NODE_OPTIONS=--use-system-ca wrangler deploy --config worker/wrangler.jsonc"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "pinia": "^4.0.3",
+    "vue": "^3.5.42",
+    "vue-router": "^5.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261025.1",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.13.3",
+    "@vitejs/plugin-vue": "^6.0.8",
+    "@vue/eslint-config-prettier": "^10.2.0",
+    "@vue/eslint-config-typescript": "^14.9.0",
+    "@vue/tsconfig": "^0.9.1",
+    "eslint": "^10.10.0",
+    "eslint-plugin-vue": "^10.11.0",
+    "globals": "^17.12.0",
+    "prettier": "^3.9.8",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.70.0",
+    "vite": "^8.3.0",
+    "vite-plugin-vue-devtools": "^8.2.1",
+    "vitest": "^5.0.1",
+    "vue-tsc": "^3.3.11",
+    "wrangler": "4.152.0"
+  }
+}

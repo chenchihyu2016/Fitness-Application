@@ -1,0 +1,632 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import Stepper from '../components/Stepper.vue'
+import { DEMO_LABEL, DEMO_MEAL } from '../data/demo'
+import type { Food, Meal } from '../data/types'
+import { t } from '../i18n'
+import { api, imageToBase64 } from '../lib/api'
+import type { MealEstimate } from '../lib/api'
+import { hm, round1 } from '../lib/format'
+import { kcalFromMacros } from '../lib/nutrition'
+import { dateLabel } from '../lib/today'
+import { useAccountStore } from '../stores/account'
+import { MEALS, mealAt, useFoodStore } from '../stores/food'
+import { useGoalsStore } from '../stores/goals'
+
+const food = useFoodStore()
+const goals = useGoalsStore()
+const account = useAccountStore()
+
+type Panel = 'label' | 'manual' | 'saved' | null
+const panel = ref<Panel>(null)
+const meal = ref<Meal>(mealAt(new Date()))
+const open = (id: Exclude<Panel, null>) => {
+  panel.value = panel.value === id ? null : id
+  estimate.value = null
+}
+
+const proteinGoal = computed(() => goals.protein)
+const kcalGoal = computed(() => goals.current?.kcal ?? null)
+const barPct = computed(() =>
+  proteinGoal.value ? Math.min(100, Math.round((food.totals.p / proteinGoal.value) * 100)) : 0,
+)
+const fmt = (n: number) => n.toLocaleString('en-US')
+
+// Photos: a picked file goes to the Worker, which asks Claude. Demo mode shows the design's example.
+const mealInput = ref<HTMLInputElement | null>(null)
+const labelInput = ref<HTMLInputElement | null>(null)
+const estimate = ref<{ food: Food; img: string; time: string; meal: Meal; demo: boolean } | null>(
+  null,
+)
+const label = ref<{ food: Food; img: string; perPack: number; demo: boolean } | null>(null)
+const busy = ref<'meal' | 'label' | null>(null)
+const error = ref('')
+const keep = ref(true)
+const lblQty = ref(1)
+const lblKeep = ref(true)
+const urls: string[] = []
+onBeforeUnmount(() => urls.forEach((u) => URL.revokeObjectURL(u)))
+
+async function ask(kind: 'meal' | 'label', file: File): Promise<{ food: Food; demo: boolean }> {
+  if (!account.aiReady) {
+    await new Promise((r) => setTimeout(r, 900))
+    return { food: kind === 'meal' ? DEMO_MEAL : DEMO_LABEL, demo: true }
+  }
+  const image = await imageToBase64(file)
+  const r = await api<MealEstimate & { unit?: string }>(`ai/${kind}`, account.token, { image })
+  return {
+    food: {
+      name: r.name,
+      unit: r.unit ?? t('food.defaultUnit'),
+      p: r.protein,
+      c: r.carbs,
+      f: r.fat,
+      k: r.kcal,
+    },
+    demo: false,
+  }
+}
+
+async function onPick(kind: 'meal' | 'label', e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const img = URL.createObjectURL(file)
+  urls.push(img)
+  error.value = ''
+  busy.value = kind
+  panel.value = kind === 'label' ? 'label' : null
+  // TODO(v2): upload the photo to the user's Drive folder (設定 → 照片與影片的資料夾).
+  try {
+    const r = await ask(kind, file)
+    if (kind === 'meal') {
+      estimate.value = { ...r, img, time: hm(new Date()), meal: meal.value }
+    } else {
+      label.value = { ...r, img, perPack: 1 }
+      lblQty.value = 1
+    }
+  } catch {
+    error.value = t('food.aiError')
+    if (kind === 'label') panel.value = null
+  } finally {
+    busy.value = null
+  }
+}
+
+function saveEstimate() {
+  if (!estimate.value) return
+  food.add(estimate.value.food, 1, estimate.value.meal, 'photo', keep.value)
+  estimate.value = null
+}
+function saveLabel() {
+  if (!label.value) return
+  food.add(label.value.food, lblQty.value, meal.value, 'label', lblKeep.value)
+  label.value = null
+  panel.value = null
+}
+
+// Manual entry. 修改 on a photo or label opens this, filled with what Claude read.
+const m = reactive({ name: '', unit: '', p: '', c: '', f: '', k: '' })
+const mKeep = ref(true)
+const num = (v: string) => (v === '' || isNaN(+v) ? 0 : +v)
+const autoK = computed(() => kcalFromMacros(num(m.p), num(m.c), num(m.f)))
+const mReady = computed(() => m.name.trim() !== '')
+function fillManual(f: Food, qty = 1) {
+  Object.assign(m, {
+    name: f.name,
+    unit: f.unit,
+    p: String(round1(f.p * qty)),
+    c: String(round1(f.c * qty)),
+    f: String(round1(f.f * qty)),
+    k: String(Math.round(f.k * qty)),
+  })
+  panel.value = 'manual'
+}
+function editEstimate() {
+  if (!estimate.value) return
+  fillManual(estimate.value.food)
+  estimate.value = null
+}
+function toggleManual() {
+  if (panel.value === 'label' && label.value) return fillManual(label.value.food, lblQty.value)
+  open('manual')
+}
+function addManual() {
+  if (!mReady.value) return
+  const f: Food = {
+    name: m.name.trim(),
+    unit: m.unit.trim() || t('food.defaultUnit'),
+    p: num(m.p),
+    c: num(m.c),
+    f: num(m.f),
+    k: m.k !== '' ? num(m.k) : autoK.value,
+  }
+  food.add(f, 1, meal.value, 'manual', mKeep.value)
+  Object.assign(m, { name: '', unit: '', p: '', c: '', f: '', k: '' })
+  panel.value = null
+}
+const mFields = computed(() => [
+  { key: 'p' as const, label: t('food.p'), ph: '0' },
+  { key: 'c' as const, label: t('food.c'), ph: '0' },
+  { key: 'f' as const, label: t('food.f'), ph: '0' },
+  { key: 'k' as const, label: t('food.k'), ph: autoK.value ? String(autoK.value) : t('food.auto') },
+])
+
+// Saved foods
+const qty = reactive<Record<string, number>>({})
+const qtyOf = (name: string) => qty[name] ?? 1
+const setQty = (name: string, v: number) => (qty[name] = Math.max(1, Math.min(10, v)))
+function addSaved(f: Food) {
+  food.add(f, qtyOf(f.name), meal.value, 'saved')
+  qty[f.name] = 1
+}
+</script>
+
+<template>
+  <div class="screen">
+    <div class="head">
+      <span class="sub">{{ dateLabel() }}</span>
+      <h1>{{ $t('food.title') }}</h1>
+    </div>
+
+    <div class="body" style="padding-top: 0; gap: 16px">
+      <div class="protein-card">
+        <div class="between" style="align-items: baseline">
+          <span class="label">{{ $t('food.protein') }}</span>
+          <RouterLink
+            to="/goals"
+            class="goal-link"
+            :aria-label="
+              proteinGoal ? $t('food.goalAria', { n: proteinGoal }) : $t('food.goalUnset')
+            "
+          >
+            {{ proteinGoal ? $t('food.goal', { n: proteinGoal }) : $t('food.goalUnset') }}
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M6 3l5 5-5 5"
+                fill="none"
+                stroke="#B4532F"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </RouterLink>
+        </div>
+        <span class="big">{{ food.totals.p }} <span>g</span></span>
+        <div class="pbar"><div :style="{ width: barPct + '%' }"></div></div>
+        <div class="grid3">
+          <div class="col" style="gap: 2px">
+            <span class="note" style="line-height: 1.3">{{ $t('food.kcalGoal') }}</span>
+            <span class="stat" style="white-space: nowrap">
+              {{ fmt(food.totals.k) }} <small>/ {{ kcalGoal ? fmt(kcalGoal) : '—' }}</small>
+            </span>
+          </div>
+          <div class="col" style="gap: 2px">
+            <span class="note" style="line-height: 1.3">{{ $t('food.carbs') }}</span>
+            <span class="stat">{{ $t('food.grams', { n: food.totals.c }) }}</span>
+          </div>
+          <div class="col" style="gap: 2px">
+            <span class="note" style="line-height: 1.3">{{ $t('food.fat') }}</span>
+            <span class="stat">{{ $t('food.grams', { n: food.totals.f }) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2" style="flex: none">
+        <button class="act primary" :disabled="busy !== null" @click="mealInput?.click()">
+          <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M3 6.5h3l1.5-2h5l1.5 2h3v9H3z"
+              fill="none"
+              stroke="#FFFFFF"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+            />
+            <circle cx="10" cy="11" r="3" fill="none" stroke="#FFFFFF" stroke-width="1.6" />
+          </svg>
+          {{ $t('food.photo') }}
+        </button>
+        <button
+          class="act"
+          :class="{ on: panel === 'label' }"
+          :disabled="busy !== null"
+          @click="labelInput?.click()"
+        >
+          {{ $t('food.label') }}
+        </button>
+        <button class="act" :class="{ on: panel === 'saved' }" @click="open('saved')">
+          {{ $t('food.saved') }}
+        </button>
+        <button class="act" :class="{ on: panel === 'manual' }" @click="toggleManual">
+          {{ $t('food.manual') }}
+        </button>
+        <input
+          ref="mealInput"
+          class="sr-only"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          @change="onPick('meal', $event)"
+        />
+        <input
+          ref="labelInput"
+          class="sr-only"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          @change="onPick('label', $event)"
+        />
+      </div>
+
+      <p v-if="busy" class="sub" role="status">{{ $t('food.reading') }}</p>
+      <p v-if="error" class="sub" role="alert" style="color: var(--danger)">{{ error }}</p>
+
+      <!-- Nutrition label -->
+      <div v-if="panel === 'label' && label" class="box">
+        <div class="row" style="gap: 12px; align-items: flex-start">
+          <img :src="label.img" :alt="$t('food.labelPhoto')" class="thumb tall" />
+          <div class="col" style="gap: 2px; min-width: 0">
+            <span class="label-accent">{{ $t('food.labelRead') }}</span>
+            <span style="font-size: 17px; font-weight: 700">{{ label.food.name }}</span>
+            <span class="sub">{{
+              $t('food.labelServing', { unit: label.food.unit, n: label.perPack })
+            }}</span>
+            <span class="sub">
+              {{
+                $t('food.labelMacros', {
+                  p: label.food.p,
+                  c: label.food.c,
+                  f: label.food.f,
+                  k: label.food.k,
+                })
+              }}
+            </span>
+          </div>
+        </div>
+        <div class="between">
+          <span style="font-size: 15px; font-weight: 500">{{ $t('food.servings') }}</span>
+          <Stepper
+            soft
+            style="width: 160px; height: 44px"
+            :text="$t('food.servingsN', { n: lblQty })"
+            :less-label="$t('food.lessHalf')"
+            :more-label="$t('food.moreHalf')"
+            @less="lblQty = Math.max(0.5, lblQty - 0.5)"
+            @more="lblQty = Math.min(10, lblQty + 0.5)"
+          />
+        </div>
+        <label class="check"
+          ><input v-model="lblKeep" type="checkbox" />{{ $t('food.keep') }}</label
+        >
+        <p v-if="label.demo" class="note">{{ $t('food.demoNote') }}</p>
+        <div class="grid2">
+          <button class="btn md ghost" @click="toggleManual">{{ $t('food.editNumbers') }}</button>
+          <button class="btn md" @click="saveLabel">{{ $t('common.save') }}</button>
+        </div>
+      </div>
+
+      <!-- Manual -->
+      <div v-if="panel === 'manual'" class="box">
+        <span class="label-accent">{{ $t('food.manualTitle') }}</span>
+        <div class="grid2" style="grid-template-columns: 3fr 2fr">
+          <label class="col sub">
+            {{ $t('food.name') }}
+            <input v-model="m.name" class="field" type="text" :placeholder="$t('food.namePh')" />
+          </label>
+          <label class="col sub">
+            {{ $t('food.unit') }}
+            <input v-model="m.unit" class="field" type="text" :placeholder="$t('food.unitPh')" />
+          </label>
+        </div>
+        <div class="grid2">
+          <label v-for="fld in mFields" :key="fld.key" class="col sub">
+            {{ fld.label }}
+            <input
+              v-model="m[fld.key]"
+              class="field"
+              type="number"
+              inputmode="decimal"
+              :placeholder="fld.ph"
+            />
+          </label>
+        </div>
+        <span class="note">{{ $t('food.kcalHint') }}</span>
+        <div class="meals">
+          <button
+            v-for="x in MEALS"
+            :key="x"
+            class="chip"
+            :class="{ on: meal === x }"
+            @click="meal = x"
+          >
+            {{ $t(`meal.${x}`) }}
+          </button>
+        </div>
+        <label class="check"
+          ><input v-model="mKeep" type="checkbox" />{{ $t('food.alsoKeep') }}</label
+        >
+        <button class="btn" :disabled="!mReady" @click="addManual">
+          {{ $t('food.addTo', { meal: $t(`meal.${meal}`) }) }}
+        </button>
+      </div>
+
+      <!-- Saved foods -->
+      <div v-if="panel === 'saved'" class="box">
+        <div class="col" style="gap: 2px">
+          <span class="label-accent">{{ $t('food.savedTitle') }}</span>
+          <span class="note">{{ $t('food.savedSub') }}</span>
+        </div>
+        <div class="meals">
+          <button
+            v-for="x in MEALS"
+            :key="x"
+            class="chip"
+            :class="{ on: meal === x }"
+            @click="meal = x"
+          >
+            {{ $t(`meal.${x}`) }}
+          </button>
+        </div>
+        <div v-for="f in food.saved" :key="f.name" class="saved-row">
+          <span class="col" style="flex: 1; min-width: 0; gap: 0">
+            <span style="font-size: 15px; font-weight: 500">{{ f.name }}</span>
+            <span class="note" style="line-height: 1.4">{{
+              $t('food.savedMacros', { unit: f.unit, k: f.k, p: f.p })
+            }}</span>
+          </span>
+          <Stepper
+            class="mini"
+            :text="qtyOf(f.name)"
+            :less-label="$t('food.less', { name: f.name })"
+            :more-label="$t('food.more', { name: f.name })"
+            @less="setQty(f.name, qtyOf(f.name) - 1)"
+            @more="setQty(f.name, qtyOf(f.name) + 1)"
+          />
+          <button class="btn sm" @click="addSaved(f)">{{ $t('food.add') }}</button>
+        </div>
+        <span class="note">{{ $t('food.savedNote') }}</span>
+      </div>
+
+      <!-- Meal photo estimate -->
+      <div v-if="estimate" class="box">
+        <div class="row" style="gap: 12px; align-items: flex-start">
+          <img :src="estimate.img" :alt="$t('food.mealPhoto')" class="thumb" />
+          <div class="col" style="gap: 2px; min-width: 0">
+            <div class="between">
+              <span class="label-accent">{{ $t('food.estimate') }}</span>
+              <span class="note">{{
+                $t('food.estimateMeta', { meal: $t(`meal.${estimate.meal}`), time: estimate.time })
+              }}</span>
+            </div>
+            <span style="font-size: 17px; font-weight: 700">{{ estimate.food.name }}</span>
+            <span class="sub">
+              {{
+                $t('food.macros', {
+                  p: estimate.food.p,
+                  c: estimate.food.c,
+                  f: estimate.food.f,
+                  k: estimate.food.k,
+                })
+              }}
+            </span>
+          </div>
+        </div>
+        <label class="check"><input v-model="keep" type="checkbox" />{{ $t('food.keep') }}</label>
+        <p v-if="estimate.demo" class="note">{{ $t('food.demoNote') }}</p>
+        <div class="grid2">
+          <button class="btn md ghost" @click="editEstimate">{{ $t('food.edit') }}</button>
+          <button class="btn md" @click="saveEstimate">{{ $t('common.save') }}</button>
+        </div>
+      </div>
+
+      <div class="col" style="gap: 6px">
+        <div class="between">
+          <span class="label">{{ $t('food.eatenTitle') }}</span>
+          <span class="note">{{ $t('food.eatenNote') }}</span>
+        </div>
+        <div v-if="food.undo" class="undo" role="status">
+          <span>{{ $t('food.deleted', { name: food.undo.e.name }) }}</span>
+          <button @click="food.restore()">{{ $t('food.undo') }}</button>
+        </div>
+        <p v-if="!food.todays.length" class="sub">{{ $t('food.empty') }}</p>
+        <div v-for="e in food.todays" :key="e.id" class="eaten-row">
+          <div class="col" style="flex: 1; min-width: 0; gap: 0">
+            <span style="font-size: 15px; font-weight: 500">{{ e.name }}</span>
+            <span class="note" style="line-height: 1.4">{{
+              $t('food.eatenMeta', { meal: $t(`meal.${e.meal}`), time: e.time })
+            }}</span>
+          </div>
+          <span class="sub" style="flex: none">{{ $t('food.proteinN', { n: e.p }) }}</span>
+          <button
+            class="del"
+            :aria-label="$t('food.del', { name: e.name })"
+            @click="food.remove(e.id)"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"
+                fill="none"
+                stroke="#8A857E"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.protein-card {
+  border-radius: 20px;
+  background: var(--soft);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: none;
+}
+.goal-link {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.big {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.big span {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.pbar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.pbar > div {
+  height: 100%;
+  background: var(--accent);
+}
+.stat {
+  font-size: 17px;
+  font-weight: 700;
+}
+.stat small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.act {
+  height: 52px;
+  border-radius: 26px;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text);
+  border: 1px solid var(--line-2);
+  background: var(--bg);
+}
+.act.on {
+  border: 1.5px solid var(--accent);
+  background: var(--soft);
+}
+.act.primary {
+  border: 0;
+  background: var(--accent);
+  color: #ffffff;
+}
+.box {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: none;
+}
+.thumb {
+  width: 88px;
+  height: 88px;
+  flex: none;
+  border-radius: 14px;
+  object-fit: cover;
+  background: var(--line-3);
+}
+.thumb.tall {
+  width: 72px;
+  height: 96px;
+  border-radius: 12px;
+}
+.meals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.chip {
+  height: 36px;
+  border-radius: 18px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid var(--line-2);
+  background: var(--bg);
+}
+.chip.on {
+  border: 0;
+  background: var(--accent);
+  color: #ffffff;
+}
+.saved-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line-3);
+}
+.mini {
+  width: 96px;
+  height: 36px;
+  flex: none;
+  background: var(--soft);
+}
+.mini :deep(button) {
+  width: 28px;
+  height: 32px;
+  font-size: 18px;
+}
+.eaten-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line-3);
+}
+.del {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  border-radius: 22px;
+  background: var(--text);
+  color: #ffffff;
+  font-size: 13px;
+}
+.undo button {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: #f2c9b5;
+  font-size: 13px;
+  font-weight: 700;
+}
+</style>

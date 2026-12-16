@@ -1,0 +1,3 @@
+# 複製成 worker/.dev.vars 給 `yarn dev:server` 用。這裡只放佔位字，不要把真的值 commit 進 repo。
+KEY_ENCRYPTION_SECRET=replace-with-a-long-random-string
+GOOGLE_CLIENT_ID=replace-with-your-oauth-client-id.apps.googleusercontent.com

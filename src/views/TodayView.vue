@@ -1,0 +1,721 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import CheckIcon from '../components/CheckIcon.vue'
+import Stepper from '../components/Stepper.vue'
+import type { CardioType, Intensity } from '../data/types'
+import { t } from '../i18n'
+import { kg, lowestWeight, md, mmss, round1, shortKg } from '../lib/format'
+import { useNow } from '../composables/useNow'
+import { useSyncStore } from '../stores/sync'
+import { useTrainingStore } from '../stores/training'
+
+const training = useTrainingStore()
+const sync = useSyncStore()
+const { lifts, cur, day, mode, plan, rest, weight, reps } = storeToRefs(training)
+const now = useNow()
+
+const panel = ref<'days' | 'weight' | null>(null)
+const toggle = (p: 'days' | 'weight') => (panel.value = panel.value === p ? null : p)
+
+const header = computed(() => {
+  const d = new Date()
+  return t('today.dateWeek', {
+    date: md(d),
+    wd: t('common.weekdays')[d.getDay()],
+    week: plan.value.week,
+  })
+})
+
+// Sync state
+const syncText = computed(() =>
+  sync.status === 'ok'
+    ? t('today.sync.ok')
+    : sync.status === 'syncing'
+      ? t('today.sync.syncing')
+      : t('today.sync.failed', { n: sync.pending }),
+)
+
+// Body weight
+const bwDraft = ref(training.lastBodyweight)
+const bwSaved = computed(() => training.log.bodyweight)
+function saveWeight() {
+  training.saveBodyweight(bwDraft.value)
+  panel.value = null
+}
+
+// Rest timer
+const left = computed(() =>
+  rest.value ? Math.max(0, Math.ceil((rest.value.end - now.value) / 1000)) : 0,
+)
+watch(left, (v) => {
+  if (rest.value && v <= 0) training.skipRest()
+})
+const restPct = computed(() => (rest.value ? Math.round((left.value / rest.value.total) * 100) : 0))
+
+// Progress
+const progress = computed(() =>
+  rest.value
+    ? t('today.resting', { time: mmss(left.value) })
+    : t('today.progress', { done: training.finishedCount, total: lifts.value.length }),
+)
+const barPct = computed(() =>
+  lifts.value.length ? Math.round((training.finishedCount / lifts.value.length) * 100) : 0,
+)
+
+// Current lift
+const p = computed(() => lifts.value[cur.value])
+const mine = computed(() => training.done(cur.value))
+const k = computed(() => mine.value.length)
+const total = computed(() => p.value?.w.length ?? 0)
+
+const lastLine = computed(() => {
+  const L = p.value?.last
+  if (!p.value || !L) return t('today.lastNone')
+  const ws = L.w.map((w) => shortKg(w, p.value!.bw)).join(' - ') + (p.value.bw ? '' : ' kg')
+  return t('today.last', { date: L.date, w: ws, r: L.r.join(' - ') })
+})
+const setLast = computed(() => {
+  const L = p.value?.last
+  if (!L || k.value >= total.value) return ''
+  const j = Math.min(k.value, L.w.length - 1)
+  return t('today.setLast', { w: kg(L.w[j], p.value!.bw), r: L.r[j] })
+})
+const setLabel = computed(() =>
+  k.value < total.value
+    ? t('today.setN', { n: k.value + 1 })
+    : t('today.setDone', { n: total.value }),
+)
+const pendingSets = computed(() =>
+  p.value
+    ? p.value.w.slice(k.value + 1).map((w, j) => ({
+        label: t('today.setN', { n: k.value + j + 2 }),
+        val: t('today.setVal', { w: kg(w, p.value!.bw), r: p.value!.r[k.value + j + 1] }),
+      }))
+    : [],
+)
+const restNote = computed(() =>
+  p.value
+    ? t('today.restNote', {
+        time: mmss(p.value.rest),
+        next:
+          k.value < total.value
+            ? t('today.restNext', {
+                n: k.value + 1,
+                w: kg(weight.value, p.value.bw),
+                r: reps.value,
+              })
+            : t('today.restNextDone'),
+      })
+    : '',
+)
+const syncNote = computed(() => {
+  if (!p.value) return ''
+  const sets = mine.value
+  return t('today.syncNote', {
+    day: day.value,
+    name: p.value.name,
+    w: sets.length ? sets.map((d) => shortKg(d.w, p.value!.bw)).join(' - ') : '—',
+    r: sets.length ? sets.map((d) => d.r).join(' - ') : '—',
+    n: sets.length,
+  })
+})
+
+// Editing a done set, one at a time
+const edit = ref<{ j: number; w: number; r: number } | null>(null)
+watch(cur, () => (edit.value = null))
+function editW(d: number) {
+  if (edit.value) edit.value.w = Math.max(lowestWeight(p.value?.bw), round1(edit.value.w + d))
+}
+function editR(d: number) {
+  if (edit.value) edit.value.r = Math.max(1, edit.value.r + d)
+}
+function saveEdit() {
+  if (!edit.value) return
+  training.updateSet(edit.value.j, edit.value.w, edit.value.r)
+  edit.value = null
+}
+function record() {
+  edit.value = null
+  training.record()
+}
+
+// Lists
+const cardioText = (c: { type: CardioType; min: number; km: number; level: Intensity }) =>
+  c.type === '跑步'
+    ? t('today.cardioRun', { min: c.min, km: c.km })
+    : t('today.cardioLevel', { min: c.min, level: t(`intensity.${c.level}`) })
+const finished = computed(() => [
+  ...lifts.value
+    .map((e, i) => ({ key: `l${i}`, name: e.name, count: '', pick: () => training.go(i), i }))
+    .filter((e) => !(mode.value === 'lift' && e.i === cur.value) && training.isDone(e.i)),
+  ...training.log.cardio.map((c) => ({
+    key: c.id,
+    name: t(`cardioType.${c.type}`),
+    count: cardioText(c),
+    pick: () => (mode.value = 'cardio'),
+    i: -1,
+  })),
+])
+const upcoming = computed(() =>
+  lifts.value
+    .map((e, i) => ({ i, name: e.name, n: training.done(i).length, total: e.w.length }))
+    .filter((e) => e.i !== cur.value && !training.isDone(e.i)),
+)
+
+// Cardio
+const CARDIO: CardioType[] = ['跑步', '羽球', '其他']
+const LEVELS: Intensity[] = ['輕', '中', '高']
+const cType = ref<CardioType>('跑步')
+const cMin = ref(30)
+const cKm = ref(5)
+const cLevel = ref<Intensity>('中')
+const cardioNote = computed(() =>
+  t(`today.cardioNote.${cType.value}`, { day: day.value, km: cKm.value, min: cMin.value }),
+)
+function saveCardio() {
+  training.saveCardio({ type: cType.value, min: cMin.value, km: cKm.value, level: cLevel.value })
+}
+
+const days = computed(() => plan.value.days.map((d) => d.day))
+function pickDay(n: number) {
+  training.pickDay(n)
+  mode.value = 'lift'
+  panel.value = null
+}
+function pickCardio() {
+  mode.value = 'cardio'
+  panel.value = null
+}
+</script>
+
+<template>
+  <div class="screen">
+    <div class="head">
+      <div class="between">
+        <span class="sub row" style="gap: 6px">
+          {{ header }}
+          <span
+            class="dot"
+            :style="{ background: sync.status === 'ok' ? 'var(--ok)' : 'var(--accent)' }"
+          ></span>
+          {{ syncText }}
+        </span>
+        <button class="day-btn" :aria-label="$t('today.pickDay')" @click="toggle('days')">
+          {{ mode === 'lift' ? $t('today.day', { n: day }) : $t('today.cardio') }}
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="M2 4l4 4 4-4"
+              fill="none"
+              stroke="#B4532F"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+      </div>
+      <div class="between">
+        <h1>{{ $t('today.title') }}</h1>
+        <button
+          class="bw-chip"
+          :class="{ saved: bwSaved !== null }"
+          :aria-label="$t('today.weightChipAria')"
+          @click="toggle('weight')"
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <rect
+              x="2"
+              y="2"
+              width="12"
+              height="12"
+              rx="3"
+              fill="none"
+              stroke="#6B6862"
+              stroke-width="1.5"
+            />
+            <path
+              d="M5.5 6.5a3.5 3.5 0 0 1 5 0L8 8.5"
+              fill="none"
+              stroke="#6B6862"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
+          </svg>
+          {{ bwSaved !== null ? `${bwSaved.toFixed(1)} kg` : $t('today.weightChip') }}
+        </button>
+      </div>
+      <div class="row" style="gap: 10px; margin-top: 6px">
+        <div class="bar"><div :style="{ width: barPct + '%' }"></div></div>
+        <span class="sub" :class="{ 'rest-text': rest }">{{ progress }}</span>
+      </div>
+    </div>
+
+    <div v-if="sync.status !== 'ok'" class="sync-banner">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex: none">
+        <path
+          d="M3 13a4 4 0 0 1 1.2-7.8A5 5 0 0 1 14 6a3.5 3.5 0 0 1 2 6.4"
+          fill="none"
+          stroke="#B4532F"
+          stroke-width="1.6"
+          stroke-linecap="round"
+        />
+        <path
+          d="M10 10v4M10 16.5v.1"
+          fill="none"
+          stroke="#B4532F"
+          stroke-width="1.6"
+          stroke-linecap="round"
+        />
+      </svg>
+      <span class="col" style="flex: 1; min-width: 0; gap: 2px">
+        <span style="font-size: 15px; font-weight: 700">
+          {{
+            sync.status === 'syncing'
+              ? $t('today.sync.titleSyncing', { n: sync.pending })
+              : $t('today.sync.title', { n: sync.pending })
+          }}
+        </span>
+        <span class="note" style="line-height: 1.5">{{ $t('today.sync.body') }}</span>
+      </span>
+      <button class="btn sm" :disabled="sync.status === 'syncing'" @click="sync.retry()">
+        {{ sync.status === 'syncing' ? $t('today.sync.retrying') : $t('today.sync.retry') }}
+      </button>
+    </div>
+
+    <div v-if="panel === 'days'" class="panel edge grid3" style="display: grid">
+      <button
+        v-for="n in days"
+        :key="n"
+        class="pill"
+        :class="{ on: mode === 'lift' && n === day }"
+        @click="pickDay(n)"
+      >
+        {{ $t('today.day', { n }) }}
+      </button>
+      <button class="pill" :class="{ on: mode === 'cardio' }" @click="pickCardio">
+        {{ $t('today.cardio') }}
+      </button>
+    </div>
+
+    <div v-if="panel === 'weight'" class="panel edge">
+      <span class="label-accent">{{ $t('today.weightTitle') }}</span>
+      <div class="row">
+        <Stepper
+          style="flex: 1"
+          big
+          :text="`${bwDraft.toFixed(1)} kg`"
+          :less-label="$t('today.bwLess')"
+          :more-label="$t('today.bwMore')"
+          @less="bwDraft = round1(bwDraft - 0.1)"
+          @more="bwDraft = round1(bwDraft + 0.1)"
+        />
+        <button class="btn" style="width: 96px" @click="saveWeight">
+          {{ $t('today.record') }}
+        </button>
+      </div>
+      <span class="note">{{ $t('today.weightNote', { day }) }}</span>
+    </div>
+
+    <div class="body">
+      <div v-if="finished.length" class="col" style="gap: 6px">
+        <span class="label">{{ $t('today.finished') }}</span>
+        <button v-for="f in finished" :key="f.key" class="done-row" @click="f.pick()">
+          <CheckIcon />
+          <span class="grow">{{ f.name }}</span>
+          <span class="sub">{{ f.count }}</span>
+        </button>
+      </div>
+
+      <!-- Cardio -->
+      <div v-if="mode === 'cardio'" class="card" style="gap: 14px">
+        <span class="title">{{ $t('today.cardioTitle') }}</span>
+        <div class="grid3">
+          <button
+            v-for="c in CARDIO"
+            :key="c"
+            class="pill soft"
+            :class="{ on: cType === c }"
+            @click="cType = c"
+          >
+            {{ $t(`cardioType.${c}`) }}
+          </button>
+        </div>
+        <div class="col">
+          <span class="sub">{{ $t('today.time') }}</span>
+          <Stepper
+            soft
+            big
+            :text="$t('today.minutes', { n: cMin })"
+            :less-label="$t('today.minLess')"
+            :more-label="$t('today.minMore')"
+            @less="cMin = Math.max(5, cMin - 5)"
+            @more="cMin += 5"
+          />
+        </div>
+        <div v-if="cType === '跑步'" class="col">
+          <span class="sub">{{ $t('today.distance') }}</span>
+          <Stepper
+            soft
+            big
+            :text="$t('today.km', { n: cKm })"
+            :less-label="$t('today.kmLess')"
+            :more-label="$t('today.kmMore')"
+            @less="cKm = Math.max(0.5, cKm - 0.5)"
+            @more="cKm += 0.5"
+          />
+        </div>
+        <div v-else class="col">
+          <span class="sub">{{ $t('today.intensity') }}</span>
+          <div class="grid3">
+            <button
+              v-for="l in LEVELS"
+              :key="l"
+              class="pill soft"
+              :class="{ on: cLevel === l }"
+              @click="cLevel = l"
+            >
+              {{ $t(`intensity.${l}`) }}
+            </button>
+          </div>
+        </div>
+        <button class="btn" @click="saveCardio">
+          {{ $t('today.saveCardio', { type: $t(`cardioType.${cType}`) }) }}
+        </button>
+        <span class="note">{{ cardioNote }}</span>
+      </div>
+
+      <!-- Lifting -->
+      <template v-else>
+        <p v-if="!p" class="sub">{{ $t('today.emptyDay', { day }) }}</p>
+        <div v-else class="card">
+          <div class="between" style="align-items: flex-start">
+            <div class="col" style="gap: 2px; min-width: 0">
+              <span class="title">{{ p.name }}</span>
+              <span class="sub">{{ p.plan }}</span>
+              <span class="row" style="font-size: 13px; gap: 4px">
+                <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6.5" fill="none" stroke="#8A857E" stroke-width="1.5" />
+                  <path
+                    d="M8 4.5V8l2.5 1.5"
+                    fill="none"
+                    stroke="#8A857E"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                {{ lastLine }}
+              </span>
+            </div>
+            <RouterLink to="/form" class="video-link" :aria-label="$t('today.videoAria')">
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                <rect
+                  x="1.5"
+                  y="4"
+                  width="9"
+                  height="8"
+                  rx="2"
+                  fill="none"
+                  stroke="#B4532F"
+                  stroke-width="1.6"
+                />
+                <path
+                  d="M10.5 7l4-2v6l-4-2"
+                  fill="none"
+                  stroke="#B4532F"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              {{ $t('today.video') }}
+            </RouterLink>
+          </div>
+
+          <div class="col" style="gap: 6px">
+            <template v-for="(d, j) in mine" :key="d.id">
+              <button
+                v-if="edit?.j !== j"
+                class="done-row"
+                :aria-label="$t('today.editSet', { n: j + 1 })"
+                @click="edit = { j, w: d.w, r: d.r }"
+              >
+                <CheckIcon />
+                <span class="grow">{{ $t('today.setN', { n: j + 1 }) }}</span>
+                <span style="font-size: 15px; color: var(--text-2)">
+                  {{ $t('today.setVal', { w: kg(d.w, p.bw), r: d.r }) }}
+                </span>
+                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    d="M10.5 2.5l3 3L6 13H3v-3z"
+                    fill="none"
+                    stroke="#8A857E"
+                    stroke-width="1.5"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <div v-else-if="edit" class="panel white">
+                <span class="label-accent">{{ $t('today.editSet', { n: j + 1 }) }}</span>
+                <div class="grid2">
+                  <Stepper
+                    soft
+                    :text="kg(edit.w, p.bw)"
+                    :less-label="$t('today.editLessW')"
+                    :more-label="$t('today.editMoreW')"
+                    @less="editW(-2.5)"
+                    @more="editW(2.5)"
+                  />
+                  <Stepper
+                    soft
+                    :text="$t('today.reps', { n: edit.r })"
+                    :less-label="$t('today.editLessR')"
+                    :more-label="$t('today.editMoreR')"
+                    @less="editR(-1)"
+                    @more="editR(1)"
+                  />
+                </div>
+                <div class="grid2">
+                  <button class="btn md ghost" @click="edit = null">
+                    {{ $t('common.cancel') }}
+                  </button>
+                  <button class="btn md dark" @click="saveEdit">
+                    {{ $t('today.updateSet', { n: j + 1 }) }}
+                  </button>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div class="panel">
+            <div class="between" style="align-items: baseline">
+              <span class="label-accent">{{ setLabel }}</span>
+              <span class="sub">{{ setLast }}</span>
+            </div>
+            <div class="grid2">
+              <Stepper
+                :text="kg(weight, p.bw)"
+                :less-label="$t('today.lessW')"
+                :more-label="$t('today.moreW')"
+                @less="training.stepWeight(-2.5)"
+                @more="training.stepWeight(2.5)"
+              />
+              <Stepper
+                :text="$t('today.reps', { n: reps })"
+                :less-label="$t('today.lessR')"
+                :more-label="$t('today.moreR')"
+                @less="training.stepReps(-1)"
+                @more="training.stepReps(1)"
+              />
+            </div>
+            <button v-if="!rest" class="btn" @click="record">
+              {{ k < total ? $t('today.record') : $t('today.addSet') }}
+            </button>
+            <div v-else class="col" style="gap: 8px">
+              <div
+                class="rest-bar"
+                role="timer"
+                :aria-label="$t('today.restAria', { time: mmss(left) })"
+              >
+                <div :style="{ width: restPct + '%' }"></div>
+                <span>
+                  <span style="font-size: 13px; font-weight: 500; color: var(--text-2)">{{
+                    $t('today.rest')
+                  }}</span>
+                  <span class="num">{{ mmss(left) }}</span>
+                </span>
+              </div>
+              <div class="grid3">
+                <button
+                  class="btn ghost"
+                  style="height: 40px; font-size: 15px"
+                  :aria-label="$t('today.restLessAria')"
+                  @click="training.shiftRest(-15)"
+                >
+                  {{ $t('today.restLess') }}
+                </button>
+                <button
+                  class="btn ghost"
+                  style="height: 40px; font-size: 15px"
+                  :aria-label="$t('today.restMoreAria')"
+                  @click="training.shiftRest(15)"
+                >
+                  {{ $t('today.restMore') }}
+                </button>
+                <button
+                  class="btn dark"
+                  style="height: 40px; font-size: 15px"
+                  @click="training.skipRest()"
+                >
+                  {{ $t('today.skip') }}
+                </button>
+              </div>
+              <span class="note">{{ restNote }}</span>
+            </div>
+            <span class="note">{{ syncNote }}</span>
+          </div>
+
+          <div v-for="ps in pendingSets" :key="ps.label" class="pending-row">
+            <span class="ring"></span>
+            <span style="flex: 1">{{ ps.label }}</span>
+            <span>{{ ps.val }}</span>
+          </div>
+        </div>
+
+        <div v-if="upcoming.length" class="col" style="gap: 6px">
+          <span class="label">{{ $t('today.next') }}</span>
+          <button v-for="u in upcoming" :key="u.i" class="next-row" @click="training.go(u.i)">
+            <span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 500">{{
+              u.name
+            }}</span>
+            <span class="count" :class="{ part: u.n > 0 }">{{ u.n }}/{{ u.total }}</span>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M6 3l5 5-5 5"
+                fill="none"
+                stroke="#8A857E"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.day-btn {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bw-chip {
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px dashed var(--dash);
+  background: var(--bg);
+  color: var(--text-2);
+}
+.bw-chip.saved {
+  border: 0;
+  background: var(--soft);
+  color: var(--text);
+}
+.bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line-3);
+  overflow: hidden;
+}
+.bar > div {
+  height: 100%;
+  background: var(--accent);
+}
+.rest-text {
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.sync-banner {
+  margin: 0 20px 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-line);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.video-link {
+  flex: none;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 16px;
+  background: var(--soft);
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.rest-bar {
+  position: relative;
+  height: 48px;
+  border-radius: 24px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.rest-bar > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--rest);
+  transition: width 0.5s linear;
+}
+.rest-bar > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.pending-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--line-2);
+  font-size: 15px;
+  color: var(--text-2);
+}
+.ring {
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  border: 1.5px solid var(--dash);
+}
+.next-row {
+  min-height: 52px;
+  border: 0;
+  border-bottom: 1px solid var(--line-3);
+  background: var(--bg);
+  padding: 6px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  width: 100%;
+}
+.count {
+  flex: none;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.count.part {
+  font-weight: 700;
+  color: var(--accent);
+}
+</style>
