@@ -70,7 +70,12 @@
       <ul>
         <li>你記錄的每一組訓練、體重和吃的東西，會寫進你自己的 Google 試算表。</li>
         <li>還沒同步的紀錄會暫存在你手機或電腦的瀏覽器裡，同步完成後就會清掉。</li>
-        <li>這些資料不會存到我們自己的伺服器上。</li>
+        <li>這些紀錄不會存到我們自己的伺服器上。</li>
+        <li>
+          為了讓你換手機或電腦也能用同一組設定，App
+          會把你的設定（試算表連結、照片資料夾名稱、照片保留天數、選用的 AI
+          服務）存在伺服器（Cloudflare KV），綁定你的 Google 帳號。這些設定不含訓練或飲食紀錄。
+        </li>
       </ul>
 
       <h2>照片和影片</h2>
@@ -141,9 +146,11 @@
         </p>
         <p>
           Your workout and food records are written to your own Google Sheet. Records waiting to
-          sync are kept in your browser and cleared once synced. Photos and videos are stored in a
-          folder the app creates in your own Google Drive and are deleted after the number of days
-          you choose.
+          sync are kept in your browser and cleared once synced. So that your settings follow you to
+          another device, the app keeps them (sheet link, Drive folder name, photo retention days
+          and chosen AI provider) in Cloudflare KV, tied to your Google account; they contain no
+          workout or food records. Photos and videos are stored in a folder the app creates in your
+          own Google Drive and are deleted after the number of days you choose.
         </p>
         <p>
           If you use AI features, you enter your own AI API key (Anthropic or OpenAI) in the app's

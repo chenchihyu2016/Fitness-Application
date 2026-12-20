@@ -46,6 +46,69 @@ export const useAccountStore = defineStore('account', () => {
   watch(keySaved, (v) => save('keySaved', v), { deep: true })
   watch(planMapDate, (v) => save('planMapDate', v))
 
+  /*
+   * Settings that follow the Google account: kept on the server (Cloudflare KV, by Google id)
+   * and loaded after sign-in, so another phone or computer gets the same ones.
+   */
+  let loaded = false
+  let applying = false
+  let pushTimer: ReturnType<typeof setTimeout> | null = null
+  const synced = () => ({
+    sheetUrl: sheetUrl.value,
+    folder: folder.value,
+    keepDays: keepDays.value,
+    provider: provider.value,
+    planMapDate: planMapDate.value,
+  })
+  type Synced = ReturnType<typeof synced>
+  const real = () => session.value !== null && !session.value.demo && !isDemo()
+
+  async function pullSettings() {
+    if (!real()) return
+    try {
+      const r = await api<{ settings: Partial<Synced> | null; keys: Record<Provider, boolean> }>(
+        'settings/get',
+        session.value!.accessToken,
+        {},
+      )
+      keySaved.value = r.keys
+      if (r.settings) {
+        applying = true
+        const x = r.settings
+        if (typeof x.sheetUrl === 'string') sheetUrl.value = x.sheetUrl
+        if (typeof x.folder === 'string') folder.value = x.folder
+        if (typeof x.keepDays === 'number') keepDays.value = x.keepDays
+        if (x.provider === 'claude' || x.provider === 'openai') provider.value = x.provider
+        if (typeof x.planMapDate === 'string') planMapDate.value = x.planMapDate
+        applying = false
+        loaded = true
+      } else {
+        // First sign-in anywhere: what this device has becomes the account's settings.
+        loaded = true
+        await pushSettings()
+      }
+    } catch {
+      // Offline or not set up yet: keep this device's settings and try again next time.
+    }
+  }
+
+  async function pushSettings() {
+    if (!real() || !loaded) return
+    try {
+      await api('settings/save', session.value!.accessToken, { settings: synced() })
+    } catch {
+      // Tried again on the next change.
+    }
+  }
+
+  watch([sheetUrl, folder, keepDays, provider, planMapDate], () => {
+    if (applying || !loaded) return
+    if (pushTimer) clearTimeout(pushTimer)
+    pushTimer = setTimeout(() => void pushSettings(), 800)
+  })
+
+  if (real()) void pullSettings()
+
   const signedIn = computed(() => session.value !== null)
   const demo = computed(() => isDemo() || (session.value?.demo ?? false))
   const sheetId = computed(() => sheetIdFromUrl(sheetUrl.value))
@@ -58,11 +121,14 @@ export const useAccountStore = defineStore('account', () => {
 
   async function signIn() {
     session.value = await googleSignIn()
+    loaded = false
+    await pullSettings()
   }
 
   function signOut() {
     googleSignOut(session.value)
     session.value = null
+    loaded = false
   }
 
   /** Sends the key to the Worker, which encrypts it and stores it. Demo mode only marks it saved. */

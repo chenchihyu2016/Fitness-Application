@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { handleApi, type Env } from '../index'
+import { cleanSettings, handleApi, type Env } from '../index'
 
 const post = (path: string, body: unknown, token = 'tok') =>
   new Request(`https://app.test${path}`, {
@@ -71,6 +71,34 @@ describe('API', () => {
     )
     expect(res.status).toBe(200)
     expect(store.has('key:u1:claude')).toBe(false)
+  })
+
+  it('keeps settings per Google account and reports only whether a key exists', async () => {
+    signedInAs('u1')
+    const { kv } = memoryKv()
+    const env: Env = { GOOGLE_CLIENT_ID: 'client-1', KEY_ENCRYPTION_SECRET: 's', AI_KEYS: kv }
+    await handleApi(post('/api/ai/key', { provider: 'claude', key: 'sk-test' }), env, '/api/ai/key')
+    const settings = { sheetUrl: 'https://docs.google.com/spreadsheets/d/x', keepDays: 7 }
+    const saved = await handleApi(
+      post('/api/settings/save', { settings }),
+      env,
+      '/api/settings/save',
+    )
+    expect(saved.status).toBe(200)
+    const res = await handleApi(post('/api/settings/get', {}), env, '/api/settings/get')
+    const text = await res.text()
+    expect(text).not.toContain('sk-test')
+    expect(JSON.parse(text)).toEqual({ settings, keys: { claude: true, openai: false } })
+
+    signedInAs('u2')
+    const other = await handleApi(post('/api/settings/get', {}), env, '/api/settings/get')
+    expect(await other.json()).toEqual({ settings: null, keys: { claude: false, openai: false } })
+  })
+
+  it('accepts only known settings fields', () => {
+    expect(cleanSettings({ keepDays: 7, extra: 'x' })).toEqual({ keepDays: 7 })
+    expect(cleanSettings({ keepDays: '7' })).toBeNull()
+    expect(cleanSettings([])).toBeNull()
   })
 
   it('says when no key is saved yet', async () => {

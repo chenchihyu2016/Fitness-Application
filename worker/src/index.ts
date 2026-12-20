@@ -41,6 +41,29 @@ async function body<T>(req: Request): Promise<T | null> {
 }
 
 const keyName = (sub: string, p: Provider) => `key:${sub}:${p}`
+const settingsName = (sub: string) => `settings:${sub}`
+
+/** App settings that follow the Google account. Only these fields, as short strings or numbers. */
+const SETTING_FIELDS = {
+  sheetUrl: 'string',
+  folder: 'string',
+  keepDays: 'number',
+  provider: 'string',
+  planMapDate: 'string',
+} as const
+
+export function cleanSettings(v: unknown): Record<string, string | number> | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const out: Record<string, string | number> = {}
+  for (const [k, type] of Object.entries(SETTING_FIELDS)) {
+    const x = (v as Record<string, unknown>)[k]
+    if (x === undefined) continue
+    if (typeof x !== type) return null
+    if (typeof x === 'string' && x.length > 500) return null
+    out[k] = x as string | number
+  }
+  return out
+}
 
 async function userKey(env: Env, sub: string, p: Provider): Promise<string | null> {
   if (!env.AI_KEYS || !env.KEY_ENCRYPTION_SECRET) return null
@@ -77,6 +100,29 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
     if ((p !== 'claude' && p !== 'openai') || !key || key.length > 512) return fail(400, 'input')
     const sealed = await encrypt(env.KEY_ENCRYPTION_SECRET, key, user.sub)
     await env.AI_KEYS.put(keyName(user.sub, p), sealed)
+    return json({ ok: true })
+  }
+
+  if (path === '/api/settings/get') {
+    if (!env.AI_KEYS) return fail(503, 'key-store-missing')
+    const [raw, claude, openai] = await Promise.all([
+      env.AI_KEYS.get(settingsName(user.sub)),
+      env.AI_KEYS.get(keyName(user.sub, 'claude')),
+      env.AI_KEYS.get(keyName(user.sub, 'openai')),
+    ])
+    // Only whether a key exists, never the key itself.
+    return json({
+      settings: raw ? JSON.parse(raw) : null,
+      keys: { claude: claude !== null, openai: openai !== null },
+    })
+  }
+
+  if (path === '/api/settings/save') {
+    if (!env.AI_KEYS) return fail(503, 'key-store-missing')
+    const b = await body<{ settings?: unknown }>(req)
+    const clean = cleanSettings(b?.settings)
+    if (!clean) return fail(400, 'input')
+    await env.AI_KEYS.put(settingsName(user.sub), JSON.stringify(clean))
     return json({ ok: true })
   }
 
