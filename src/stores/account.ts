@@ -29,7 +29,14 @@ export const useAccountStore = defineStore('account', () => {
   const planRead = ref<PlanRead>('idle')
 
   // A real Google token lasts an hour; after that the user signs in again.
-  if (session.value && session.value.expiresAt < Date.now()) session.value = null
+  // A demo sign-in from before Google was set up isn't a real one: drop it so the real
+  // Google sign-in shows.
+  const stale =
+    session.value && (session.value.expiresAt < Date.now() || (session.value.demo && !isDemo()))
+  if (stale) {
+    session.value = null
+    remove('session')
+  }
 
   watch(session, (v) => (v ? save('session', v) : remove('session')), { deep: true })
   watch(sheetUrl, (v) => save('sheetUrl', v))
@@ -40,7 +47,7 @@ export const useAccountStore = defineStore('account', () => {
   watch(planMapDate, (v) => save('planMapDate', v))
 
   const signedIn = computed(() => session.value !== null)
-  const demo = computed(() => session.value?.demo ?? isDemo())
+  const demo = computed(() => isDemo() || (session.value?.demo ?? false))
   const sheetId = computed(() => sheetIdFromUrl(sheetUrl.value))
   const sheetConnected = computed(() => signedIn.value && sheetId.value !== null)
   /** Real AI calls need a real Google sign-in (the Worker checks it) and a saved key. */

@@ -56,11 +56,17 @@ async function saveKey() {
 }
 
 const confirming = ref(false)
+const signingOut = ref(false)
 async function signOut() {
-  // Unsent records go to the sheet first; whatever still fails stays on the phone.
-  await sync.run()
-  account.signOut()
-  confirming.value = false
+  signingOut.value = true
+  try {
+    // Unsent records go to the sheet first, for up to 5 seconds; whatever is left stays on the phone.
+    await Promise.race([sync.run(), new Promise((r) => setTimeout(r, 5000))])
+  } finally {
+    account.signOut()
+    signingOut.value = false
+    confirming.value = false
+  }
 }
 </script>
 
@@ -111,7 +117,7 @@ async function signOut() {
               account.session?.email || account.session?.name
             }}</span>
           </span>
-          <button class="btn sm ghost" @click="confirming = true">
+          <button class="btn sm ghost" style="color: var(--danger)" @click="confirming = true">
             {{ $t('settings.signOut') }}
           </button>
         </div>
@@ -291,33 +297,40 @@ async function signOut() {
 
       <!-- Switch account -->
       <section v-if="account.signedIn" class="col" style="gap: 8px">
-        <button
-          v-if="!confirming"
-          class="btn md ghost"
-          style="color: var(--danger)"
-          @click="confirming = true"
-        >
+        <button class="btn md ghost" style="color: var(--danger)" @click="confirming = true">
           {{ $t('settings.switch') }}
         </button>
-        <div v-else class="panel" role="alertdialog" aria-labelledby="out-title">
-          <span id="out-title" style="font-size: 15px; font-weight: 700">{{
-            $t('settings.confirmTitle')
-          }}</span>
-          <span class="note">{{ $t('settings.confirmBody') }}</span>
-          <div class="grid2">
-            <button class="btn md ghost" @click="confirming = false">
-              {{ $t('common.cancel') }}
-            </button>
-            <button class="btn md" style="background: var(--danger)" @click="signOut">
-              {{ $t('settings.confirm') }}
-            </button>
-          </div>
-        </div>
         <span class="note">{{ $t('settings.switchNote') }}</span>
       </section>
       <a class="privacy" href="/privacy" target="_blank" rel="noopener">{{
         $t('settings.privacy')
       }}</a>
+    </div>
+    <div v-if="confirming" class="overlay" @click.self="confirming = false">
+      <div
+        class="panel white modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="out-title"
+      >
+        <span id="out-title" style="font-size: 15px; font-weight: 700">{{
+          $t('settings.confirmTitle')
+        }}</span>
+        <span class="note">{{ $t('settings.confirmBody') }}</span>
+        <div class="grid2">
+          <button class="btn md ghost" :disabled="signingOut" @click="confirming = false">
+            {{ $t('common.cancel') }}
+          </button>
+          <button
+            class="btn md"
+            style="background: var(--danger)"
+            :disabled="signingOut"
+            @click="signOut"
+          >
+            {{ $t('settings.confirm') }}
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -342,6 +355,21 @@ async function signOut() {
   color: var(--text-2);
   text-decoration: underline;
   padding: 8px 0;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(31, 30, 29, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.modal {
+  width: 100%;
+  max-width: 400px;
+  gap: 12px;
 }
 .goal-link {
   flex-direction: row;

@@ -1,6 +1,6 @@
 // Keeps the app shell on the phone so it opens offline. Records themselves live in
 // localStorage and the sync queue, not here. API calls always go to the network.
-const CACHE = 'fitness-app-v1'
+const CACHE = 'fitness-app-v2'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon.svg']
 
 self.addEventListener('install', (event) => {
