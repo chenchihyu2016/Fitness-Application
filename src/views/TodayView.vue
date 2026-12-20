@@ -30,7 +30,7 @@ const header = computed(() => {
   const d = new Date()
   return t('today.dateWeek', {
     date: md(d),
-    wd: t('common.weekdays')[d.getDay()],
+    wd: t(`common.wd.${d.getDay()}`),
     week: plan.value.week,
   })
 })
@@ -88,6 +88,22 @@ const p = computed(() => lifts.value[cur.value])
 const mine = computed(() => training.done(cur.value))
 const k = computed(() => mine.value.length)
 const total = computed(() => p.value?.w.length ?? 0)
+
+/** The plan line in the app's language, from the sheet's cells. */
+const planLine = computed(() => {
+  const c = p.value?.cells
+  if (!p.value || !c) return p.value?.plan ?? ''
+  const w =
+    c.kind === 'bw'
+      ? t('today.planBw')
+      : c.kind === 'assist'
+        ? t('today.planAssist', { w: c.w })
+        : c.w
+          ? `${c.w} kg`
+          : ''
+  const r = c.r ? t('today.planReps', { r: c.r, n: c.sets }) : t('today.planSets', { n: c.sets })
+  return t('today.planLine', { parts: [w, r].filter(Boolean).join(' · ') })
+})
 
 const lastLine = computed(() => {
   const L = p.value?.last
@@ -540,7 +556,7 @@ function onDayPick(e: Event) {
                 <div class="between" style="align-items: flex-start">
                   <div class="col" style="gap: 2px; min-width: 0">
                     <span class="title">{{ p.name }}</span>
-                    <span class="sub">{{ p.plan }}</span>
+                    <span class="sub">{{ planLine }}</span>
                     <span class="row" style="font-size: 13px; gap: 4px">
                       <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
                         <circle

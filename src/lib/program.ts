@@ -95,7 +95,14 @@ export function parseLift(row: string[]): Lift | null {
         ? `${weightText} kg`
         : ''
   const plan = `課表 ${[wShown, repsText ? `${repsText} 下 × ${sets} 組` : `${sets} 組`].filter(Boolean).join(' · ')}`
-  return { name, plan, w, r, bw: bw || undefined, rest: DEFAULT_REST, last: null }
+  const kind = bwWord ? 'bw' : assisted ? 'assist' : 'kg'
+  const cells = {
+    w: assisted ? weightText.replace('-', '') : weightText,
+    r: repsText,
+    sets,
+    kind,
+  } as const
+  return { name, plan, cells, w, r, bw: bw || undefined, rest: DEFAULT_REST, last: null }
 }
 
 export function parseProgram(rows: string[][], today = new Date()): ProgramWeek[] {

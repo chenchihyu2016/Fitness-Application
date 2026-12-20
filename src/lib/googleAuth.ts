@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+
 /**
  * Google sign-in with Google Identity Services (token model).
  *
@@ -82,7 +84,7 @@ export async function signIn(prompt = ''): Promise<GoogleSession> {
     return {
       accessToken: '',
       expiresAt: Number.MAX_SAFE_INTEGER,
-      name: '示範使用者',
+      name: t('settings.demoName'),
       email: '',
       demo: true,
     }

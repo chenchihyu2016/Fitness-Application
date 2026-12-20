@@ -9,6 +9,8 @@ export interface Lift {
   name: string
   /** Plan line as written in the sheet, e.g. 課表 50 - 50 - 45 kg · 10 下 × 3 組 */
   plan: string
+  /** The plan's cells as written, so the line can be shown in any language. */
+  cells?: { w: string; r: string; sets: number; kind: 'kg' | 'bw' | 'assist' }
   /** Target weight per set. Body-weight lifts store the offset (0 = BW). */
   w: number[]
   /** Target reps per set. */

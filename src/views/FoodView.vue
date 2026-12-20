@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import Stepper from '../components/Stepper.vue'
 import { DEMO_LABEL, DEMO_MEAL } from '../data/demo'
 import type { Food, Meal } from '../data/types'
-import { t } from '../i18n'
+import { locale, t } from '../i18n'
 import { api, imageToBase64 } from '../lib/api'
 import type { MealEstimate } from '../lib/api'
 import { hm, round1 } from '../lib/format'
@@ -245,7 +245,8 @@ const qtyOf = (name: string) => qty[name] ?? 1
 const setQty = (name: string, v: number) => (qty[name] = Math.max(1, Math.min(10, v)))
 const tip = ref<string | null>(null)
 /** "100 g" reads as "100 克" in the tooltip. */
-const gramsZh = (unit: string) => unit.replace(/(\d)\s*g\b/g, '$1 克')
+const gramsZh = (unit: string) =>
+  locale.value === 'zh-TW' ? unit.replace(/(\d)\s*g\b/g, '$1 克') : unit
 function addSaved(f: Food) {
   food.add(f, qtyOf(f.name), meal.value, 'saved')
   qty[f.name] = 1

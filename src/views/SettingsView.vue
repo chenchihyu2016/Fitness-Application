@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import StatusIcon from '../components/StatusIcon.vue'
 import Stepper from '../components/Stepper.vue'
-import { t } from '../i18n'
+import { LOCALES, locale, setLocale, t } from '../i18n'
 import { MODEL_NAME, useAccountStore } from '../stores/account'
 import type { Provider } from '../stores/account'
 import { pickSheet, pickerReady } from '../lib/picker'
@@ -377,6 +377,28 @@ async function signOut() {
           </p>
           <span class="note">{{ $t('settings.aiNote') }}</span>
           <span v-if="provider === 'openai'" class="note">{{ $t('settings.openaiSoon') }}</span>
+        </div>
+      </section>
+
+      <!-- Language -->
+      <section class="col" style="gap: 8px">
+        <h2 class="section-title">{{ $t('settings.language') }}</h2>
+        <div class="card">
+          <div class="grid2" role="radiogroup" :aria-label="$t('settings.language')">
+            <button
+              v-for="l in LOCALES"
+              :key="l"
+              class="btn md"
+              :class="{ ghost: locale !== l }"
+              style="font-weight: 700"
+              role="radio"
+              :aria-checked="locale === l"
+              :lang="l === 'zh-TW' ? 'zh-Hant' : 'en'"
+              @click="setLocale(l)"
+            >
+              {{ $t(`settings.languages.${l}`) }}
+            </button>
+          </div>
         </div>
       </section>
 
