@@ -827,7 +827,7 @@ function addSaved(f: Food) {
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
 }
 .select-wrap svg {

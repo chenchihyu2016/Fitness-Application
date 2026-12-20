@@ -14,7 +14,8 @@ function initial(): Locale {
     if (saved === 'zh-TW' || saved === 'en') return saved
   } catch {}
   // First visit: follow the browser. Any Chinese gets Traditional Chinese, anything else English.
-  const langs = typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language])
+  const langs =
+    typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language])
   const first = langs.find(Boolean) ?? 'zh-TW'
   return /^zh/i.test(first) ? 'zh-TW' : 'en'
 }

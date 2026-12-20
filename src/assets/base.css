@@ -282,7 +282,7 @@ h1 {
   border: 1px solid var(--line-2);
   background: var(--bg);
   padding: 0 14px;
-  font-size: 15px;
+  font-size: 16px;
   width: 100%;
   min-width: 0;
 }
@@ -367,4 +367,15 @@ h1 {
 html,
 body {
   overflow-x: hidden;
+  /* No pinch or double-tap zoom: the app is laid out for the phone's width. */
+  touch-action: pan-x pan-y;
+}
+* {
+  touch-action: manipulation;
+}
+/* 16px or more keeps iOS from zooming in when a field gets focus. */
+input,
+select,
+textarea {
+  font-size: 16px;
 }
