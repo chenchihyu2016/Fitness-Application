@@ -27,6 +27,12 @@ async function signIn() {
 
 const initial = computed(() => (account.session?.name || 'G').slice(0, 1))
 
+const sheetText = computed(() => {
+  if (account.sheetConnected) return t('settings.sheetOk')
+  if (account.sheetAccess === 'checking') return t('settings.sheetChecking')
+  if (account.sheetAccess === 'denied') return t('settings.sheetDenied')
+  return t('settings.notConnected')
+})
 const planStatus = computed(() =>
   t('settings.planStatus', { week: training.plan.week, date: account.planMapDate }),
 )
@@ -159,8 +165,11 @@ async function signOut() {
             />
             <span :class="account.sheetConnected ? 'ok-text' : 'bad-text'" role="status">
               <StatusIcon :bad="!account.sheetConnected" />
-              {{ account.sheetConnected ? $t('settings.sheetOk') : $t('settings.notConnected') }}
+              {{ sheetText }}
             </span>
+            <span v-if="account.sheetAccess === 'denied'" class="note">{{
+              $t('settings.sheetDeniedNote')
+            }}</span>
           </label>
           <span class="note">{{ $t('settings.sheetNote') }}</span>
 
@@ -170,6 +179,7 @@ async function signOut() {
                 $t('settings.planTitle')
               }}</span>
               <span class="sub">{{ planStatus }}</span>
+              <span class="bad-text" style="font-weight: 500">{{ $t('settings.planDemo') }}</span>
             </div>
             <template v-if="planRead === 'idle'">
               <button class="btn md ghost" @click="account.readPlan()">

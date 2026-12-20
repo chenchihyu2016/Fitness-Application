@@ -112,7 +112,32 @@ export const useAccountStore = defineStore('account', () => {
   const signedIn = computed(() => session.value !== null)
   const demo = computed(() => isDemo() || (session.value?.demo ?? false))
   const sheetId = computed(() => sheetIdFromUrl(sheetUrl.value))
-  const sheetConnected = computed(() => signedIn.value && sheetId.value !== null)
+  /** Whether Google lets this sign-in read the sheet. Checked for real, not just the link's shape. */
+  const sheetAccess = ref<'unknown' | 'checking' | 'ok' | 'denied'>('unknown')
+  watch(
+    [sheetId, () => session.value?.accessToken],
+    async ([id, token]) => {
+      if (!id || !token || !real()) {
+        sheetAccess.value = 'unknown'
+        return
+      }
+      sheetAccess.value = 'checking'
+      try {
+        const res = await fetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=properties.title`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        )
+        if (sheetId.value === id) sheetAccess.value = res.ok ? 'ok' : 'denied'
+      } catch {
+        if (sheetId.value === id) sheetAccess.value = 'unknown'
+      }
+    },
+    { immediate: true },
+  )
+  const sheetConnected = computed(
+    () =>
+      signedIn.value && sheetId.value !== null && (demo.value ? true : sheetAccess.value === 'ok'),
+  )
   /** Real AI calls need a real Google sign-in (the Worker checks it) and a saved key. */
   const aiReady = computed(
     () => signedIn.value && !demo.value && provider.value === 'claude' && keySaved.value.claude,
@@ -173,6 +198,7 @@ export const useAccountStore = defineStore('account', () => {
     demo,
     sheetId,
     sheetConnected,
+    sheetAccess,
     aiReady,
     token,
     signIn,

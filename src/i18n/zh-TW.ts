@@ -190,6 +190,11 @@ export default {
     sheetPh: 'https://docs.google.com/spreadsheets/d/…',
     connected: '已連線',
     notConnected: '未連線',
+    sheetChecking: '確認中…',
+    sheetDenied: '沒有權限讀這份試算表',
+    sheetDeniedNote:
+      '目前的登入權限只能讀寫 App 自己建立或你在 Google 檔案選擇器裡選的試算表，貼連結還不夠。下一版會加上選擇器。',
+    planDemo: '下面是示範資料，還沒有讀你的試算表。',
     sheetOk: '已連線 · 可以讀寫這份試算表',
     folderOk: '已連線 · 照片和影片會存到這裡',
     notSignedIn: '未登入',
