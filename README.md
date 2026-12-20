@@ -42,12 +42,12 @@ yarn build        # 型別檢查並輸出 dist/
 
 | 名稱 | 放在哪 | 用途 |
 | --- | --- | --- |
-| `VITE_GOOGLE_CLIENT_ID` | 建置時的環境變數（Cloudflare 的 Build variables） | 前端的 Google 登入 |
-| `GOOGLE_CLIENT_ID` | Worker 的變數或 secret | Worker 檢查登入憑證是不是發給這個 app 的 |
+| `VITE_GOOGLE_CLIENT_ID` | `.env.production`（已填好） | 前端的 Google 登入 |
+| `GOOGLE_CLIENT_ID` | `worker/wrangler.jsonc` 的 `vars`（已填好） | Worker 檢查登入憑證是不是發給這個 app 的 |
 | `KEY_ENCRYPTION_SECRET` | Worker secret：`npx wrangler secret put KEY_ENCRYPTION_SECRET --config worker/wrangler.jsonc` | 加密使用者的 AI 金鑰，請用一長串隨機字 |
 | `AI_KEYS` | KV namespace 綁定 | 存加密後的 AI 金鑰 |
 
-兩個 Google Client ID 是同一個值。Google OAuth 用戶端要把部署後的網址加到「已授權的 JavaScript 來源」，權限範圍是 `openid email profile` 和 `drive.file`。
+兩個 Google Client ID 是同一個值。Client ID 不是密鑰（網頁上看得到），所以直接放在 repo 裡，不用在 Cloudflare 後台另外設；後台如果也設了同名的變數，部署時會被這裡的值蓋掉。Google OAuth 用戶端要把部署後的網址加到「已授權的 JavaScript 來源」，權限範圍是 `openid email profile` 和 `drive.file`。
 
 建立 KV：
 
@@ -62,7 +62,7 @@ npx wrangler kv namespace create AI_KEYS
 1. Cloudflare 後台 → Workers & Pages → Create → Import a repository，選 `Fitness-Application`
 2. Build command：`yarn build`
 3. Deploy command：`npx wrangler deploy --config worker/wrangler.jsonc`
-4. 設好上面的設定值（`VITE_GOOGLE_CLIENT_ID` 放 Build variables，其他放 Worker 的 Variables and Secrets）
+4. 在 Worker 的 Variables and Secrets 設 `KEY_ENCRYPTION_SECRET`（Secret 類型），並建立 KV `AI_KEYS`
 5. 部署完會拿到 `fitness-application.<你的子網域>.workers.dev` 的網址
 
 之後推到 `master` 就會自動重新部署。

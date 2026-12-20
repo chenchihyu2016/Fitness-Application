@@ -9,6 +9,11 @@
     "directory": "../dist",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
+  },
+  // Google OAuth web client id. Not a secret: the browser sees it too (VITE_GOOGLE_CLIENT_ID in
+  // .env.production). The Worker uses it to check that sign-in tokens were issued to this app.
+  "vars": {
+    "GOOGLE_CLIENT_ID": "699553809869-r9joutpsjih6ntkun2d43cn2scge7678.apps.googleusercontent.com"
   }
   // To store AI keys, create a KV namespace and add it here (see README):
   // "kv_namespaces": [{ "binding": "AI_KEYS", "id": "<your KV namespace id>" }]
