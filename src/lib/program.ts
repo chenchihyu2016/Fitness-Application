@@ -14,6 +14,8 @@ export interface ProgramWeek extends WeekPlan {
   n: number
   /** DAY 1's date as YYYY-MM-DD, or '' when the week has no dates yet. */
   start: string
+  /** First column of the week block, 0-based. */
+  col: number
 }
 
 const BLOCK = 7
@@ -138,6 +140,7 @@ export function parseProgram(rows: string[][], today = new Date()): ProgramWeek[
       week: `W${wm[1]}`,
       range,
       start,
+      col: c0,
       days,
     })
   }
@@ -190,4 +193,42 @@ export function withLastTimes(weeks: ProgramWeek[]): ProgramWeek[] {
       }),
     })),
   }))
+}
+
+/** One week block as numbered lines ("R5: 槓鈴深蹲 | 80 | 3 -> 6 | 1"), for the AI to read. */
+export function weekLines(rows: string[][], col: number): string {
+  const out: string[] = []
+  for (let r = 0; r < rows.length; r++) {
+    const cells = (rows[r] ?? []).slice(col, col + BLOCK).map((x) => String(x ?? '').trim())
+    while (cells.length && !cells[cells.length - 1]) cells.pop()
+    if (cells.length) out.push(`R${r + 1}: ${cells.join(' | ')}`)
+  }
+  return out.join('\n')
+}
+
+/** Builds a week from what the AI read, keeping each lift's row so sets can be written back. */
+export function weekFromAi(
+  base: ProgramWeek,
+  ai: {
+    days: {
+      day: number
+      date: string
+      lifts: { row: number; name: string; weight: string; reps: string; sets: string }[]
+    }[]
+  },
+): ProgramWeek {
+  return {
+    ...base,
+    days: ai.days.map((d) => ({
+      day: d.day,
+      date: d.date,
+      bwAt: base.days.find((x) => x.day === d.day)?.bwAt,
+      lifts: d.lifts
+        .map((l) => {
+          const lift = parseLift([l.name, l.weight, l.reps, l.sets])
+          return lift ? { ...lift, at: { row: l.row, col: base.col } } : null
+        })
+        .filter((l): l is NonNullable<typeof l> => l !== null),
+    })),
+  }
 }

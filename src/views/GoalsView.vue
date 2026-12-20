@@ -209,7 +209,7 @@ function back() {
         }}</span>
       </section>
 
-      <button class="btn" @click="save">
+      <button class="btn lg" style="width: 100%" @click="save">
         {{ savedFlash ? $t('goals.saved') : $t('goals.save') }}
       </button>
     </div>

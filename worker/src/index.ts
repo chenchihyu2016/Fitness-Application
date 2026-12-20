@@ -10,7 +10,7 @@
  * - GOOGLE_CLIENT_ID       var or secret: the OAuth client the app signs in with
  * - AI_KEYS                KV namespace: stores the encrypted keys
  */
-import { Refused, checkForm, estimateMeal, readLabel } from './claude'
+import { Refused, checkForm, estimateMeal, readLabel, readPlan } from './claude'
 import { decrypt, encrypt } from './crypto'
 import { verifyGoogleToken } from './google'
 
@@ -137,10 +137,21 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
     return json({ ok: true })
   }
 
-  if (path === '/api/ai/meal' || path === '/api/ai/label' || path === '/api/ai/form') {
+  if (
+    path === '/api/ai/meal' ||
+    path === '/api/ai/label' ||
+    path === '/api/ai/form' ||
+    path === '/api/ai/plan'
+  ) {
     const apiKey = await userKey(env, user.sub, 'claude')
     if (!apiKey) return fail(412, 'no-key')
     try {
+      if (path === '/api/ai/plan') {
+        const b = await body<{ week?: unknown; lines?: unknown }>(req)
+        const lines = typeof b?.lines === 'string' ? b.lines : ''
+        if (!lines || lines.length > 60_000) return fail(400, 'input')
+        return json(await readPlan(apiKey, String(b?.week ?? ''), lines))
+      }
       if (path === '/api/ai/form') {
         const b = await body<{ frames?: unknown; lift?: unknown; set?: unknown }>(req)
         const frames = Array.isArray(b?.frames) ? b.frames.filter((f) => typeof f === 'string') : []
@@ -166,8 +177,8 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
     }
   }
 
-  // Not built yet: GPT calls, AI plan reading, Web Push for the rest timer.
-  if (path === '/api/ai/plan' || path.startsWith('/api/push/')) return fail(501, 'not-implemented')
+  // Not built yet: GPT calls, Web Push for the rest timer.
+  if (path.startsWith('/api/push/')) return fail(501, 'not-implemented')
 
   return fail(404, 'not-found')
 }

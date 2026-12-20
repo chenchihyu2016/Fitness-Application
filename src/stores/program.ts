@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { currentWeek, parseProgram, withLastTimes } from '../lib/program'
+import { currentWeek, parseProgram, weekFromAi, weekLines, withLastTimes } from '../lib/program'
+import { api } from '../lib/api'
 import type { ProgramWeek } from '../lib/program'
 import { load, save } from '../lib/storage'
 import { useAccountStore } from './account'
@@ -23,6 +24,10 @@ export const useProgramStore = defineStore('program', () => {
   const cache = ref<Cache | null>(load('program', null))
   const status = ref<'idle' | 'reading' | 'ok' | 'error'>('idle')
   const selected = ref(0)
+  /** The tab's cells from the last read, kept in memory for the AI re-read. */
+  let rows: string[][] = []
+  const aiStatus = ref<'idle' | 'reading' | 'result' | 'error'>('idle')
+  const aiWeek = ref<ProgramWeek | null>(null)
 
   watch(cache, (v) => save('program', v), { deep: true })
 
@@ -53,13 +58,46 @@ export const useProgramStore = defineStore('program', () => {
       const res = await fetch(`${API}/${id}/values/${range}`, { headers })
       if (!res.ok) throw new Error(`values ${res.status}`)
       const v = (await res.json()) as { values?: string[][] }
-      const parsed = withLastTimes(parseProgram(v.values ?? []))
+      rows = v.values ?? []
+      const parsed = withLastTimes(parseProgram(rows))
       cache.value = { sheetId: id, title: first.title, readAt: Date.now(), weeks: parsed }
       selected.value = currentWeek(parsed)
       status.value = 'ok'
     } catch {
       status.value = 'error'
     }
+  }
+
+  /** Asks the AI to read the chosen week, for when the built-in rules miss something. */
+  async function aiRead() {
+    const w = week.value
+    if (!w || !account.aiReady) return
+    aiStatus.value = 'reading'
+    try {
+      if (!rows.length) await read()
+      const r = await api<Parameters<typeof weekFromAi>[1]>('ai/plan', account.token, {
+        week: w.week,
+        lines: weekLines(rows, w.col),
+      })
+      aiWeek.value = weekFromAi(w, r)
+      aiStatus.value = 'result'
+    } catch {
+      aiStatus.value = 'error'
+    }
+  }
+  function acceptAi() {
+    if (!cache.value || !aiWeek.value) return
+    const i = cache.value.weeks.findIndex((w) => w.week === aiWeek.value!.week)
+    if (i === -1) return
+    const next = cache.value.weeks.slice()
+    next[i] = aiWeek.value
+    cache.value = { ...cache.value, weeks: withLastTimes(next) }
+    aiWeek.value = null
+    aiStatus.value = 'idle'
+  }
+  function dropAi() {
+    aiWeek.value = null
+    aiStatus.value = 'idle'
   }
 
   function step(d: number) {
@@ -78,5 +116,20 @@ export const useProgramStore = defineStore('program', () => {
     { immediate: true },
   )
 
-  return { weeks, week, loaded, title, status, selected, read, step, pick }
+  return {
+    weeks,
+    week,
+    loaded,
+    title,
+    status,
+    selected,
+    aiStatus,
+    aiWeek,
+    read,
+    aiRead,
+    acceptAi,
+    dropAi,
+    step,
+    pick,
+  }
 })

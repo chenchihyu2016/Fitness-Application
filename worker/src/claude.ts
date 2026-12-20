@@ -25,6 +25,25 @@ const Advice = z.object({
   tips: z.array(z.string()).describe('2 到 3 點具體建議，每點一句，繁體中文'),
 })
 
+const PlanWeek = z.object({
+  days: z.array(
+    z.object({
+      day: z.number().describe('DAY 幾'),
+      date: z.string().describe('那一天的日期，例如 12/14；沒寫就空字串'),
+      lifts: z.array(
+        z.object({
+          row: z.number().describe('這個動作在試算表的列號（每行開頭的 R 後面那個數字）'),
+          name: z.string().describe('動作名稱，照原文'),
+          weight: z.string().describe('重量欄，照原文，例如 50 - 50 - 45、BW、-9'),
+          reps: z.string().describe('次數欄，照原文'),
+          sets: z.string().describe('組數欄，照原文'),
+        }),
+      ),
+    }),
+  ),
+})
+export type PlanWeek = z.infer<typeof PlanWeek>
+
 export type Nutrition = z.infer<typeof Nutrition>
 export type Advice = z.infer<typeof Advice>
 
@@ -83,6 +102,16 @@ export function checkForm(
     {
       type: 'text',
       text: `這 3 張是同一組「${lift}」的側面錄影截圖（開始、中間、結束）。${set}\n從畫面看得到的地方給 2 到 3 點動作建議，例如槓鈴路徑、關節角度、身體穩定。看不出來的就不要猜。`,
+    },
+  ])
+}
+
+/** Reads one week block of the program tab, given as numbered lines, into days and lifts. */
+export function readPlan(apiKey: string, week: string, lines: string): Promise<PlanWeek> {
+  return ask(apiKey, PlanWeek, [
+    {
+      type: 'text',
+      text: `下面是一份重訓課表的「${week}」，每行是試算表的一列，格式是「R列號: 儲存格 | 儲存格 | …」。\n找出每一天（DAY 1 到 DAY 7）和那一天的每個動作。體重列、欄位標題列、每週回顧和空白列都不是動作。重量、次數、組數照原文抄，不要換算。\n\n${lines}`,
     },
   ])
 }

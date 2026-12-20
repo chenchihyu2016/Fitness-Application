@@ -177,6 +177,15 @@ h1 {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  /* In a scrolling column a button must not be squeezed shorter than its height. */
+  flex-shrink: 0;
+}
+.btn.lg {
+  height: 52px;
+  border-radius: 26px;
+}
+.body > * {
+  flex-shrink: 0;
 }
 .btn:hover:not(:disabled) {
   background: var(--accent-hover);
