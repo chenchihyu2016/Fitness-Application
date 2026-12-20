@@ -324,69 +324,73 @@ function addSaved(f: Food) {
         </span>
       </label>
 
-      <div v-if="panel === 'photo'" class="box accent">
-        <div class="col" style="gap: 2px">
-          <span style="font-size: 15px; font-weight: 700">{{ $t('food.photosTitle') }}</span>
-          <span class="note">{{ $t('food.photosSub') }}</span>
-        </div>
-        <div class="grid2">
-          <button
-            class="btn md ghost"
-            :disabled="photos.length >= MAX_PHOTOS"
-            @click="mealInput?.click()"
-          >
-            {{ $t('food.takePhoto') }}
-          </button>
-          <button
-            class="btn md ghost"
-            :disabled="photos.length >= MAX_PHOTOS"
-            @click="albumInput?.click()"
-          >
-            {{ $t('food.fromAlbum') }}
-          </button>
-        </div>
-        <div v-if="photos.length" class="photos">
-          <div v-for="(ph, i) in photos" :key="ph.url" class="photo">
-            <img :src="ph.url" :alt="$t('food.photoN', { n: i + 1 })" />
-            <button :aria-label="$t('food.delPhoto', { n: i + 1 })" @click="delPhoto(i)">
-              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+      <Transition name="expand">
+        <div v-if="panel === 'photo'" class="box accent">
+          <div class="col" style="gap: 2px">
+            <span style="font-size: 15px; font-weight: 700">{{ $t('food.photosTitle') }}</span>
+            <span class="note">{{ $t('food.photosSub') }}</span>
+          </div>
+          <div class="grid2">
+            <button
+              class="btn md ghost"
+              :disabled="photos.length >= MAX_PHOTOS"
+              @click="mealInput?.click()"
+            >
+              {{ $t('food.takePhoto') }}
+            </button>
+            <button
+              class="btn md ghost"
+              :disabled="photos.length >= MAX_PHOTOS"
+              @click="albumInput?.click()"
+            >
+              {{ $t('food.fromAlbum') }}
+            </button>
+          </div>
+          <div v-if="photos.length" class="photos">
+            <div v-for="(ph, i) in photos" :key="ph.url" class="photo">
+              <img :src="ph.url" :alt="$t('food.photoN', { n: i + 1 })" />
+              <button :aria-label="$t('food.delPhoto', { n: i + 1 })" @click="delPhoto(i)">
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                  <path
+                    d="M2 2l6 6M8 2l-6 6"
+                    fill="none"
+                    stroke="#FFFFFF"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+            </div>
+            <button
+              v-if="photos.length < MAX_PHOTOS"
+              class="photo add"
+              :aria-label="$t('food.morePhotos')"
+              @click="albumInput?.click()"
+            >
+              <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true">
                 <path
-                  d="M2 2l6 6M8 2l-6 6"
+                  d="M8 3v10M3 8h10"
                   fill="none"
-                  stroke="#FFFFFF"
-                  stroke-width="1.8"
+                  stroke="#D97757"
+                  stroke-width="2"
                   stroke-linecap="round"
                 />
               </svg>
             </button>
           </div>
-          <button
-            v-if="photos.length < MAX_PHOTOS"
-            class="photo add"
-            :aria-label="$t('food.morePhotos')"
-            @click="albumInput?.click()"
-          >
-            <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M8 3v10M3 8h10"
-                fill="none"
-                stroke="#D97757"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
-            </svg>
+          <button class="btn" :disabled="!photos.length || busy !== null" @click="sendPhotos">
+            {{ photos.length ? $t('food.sendN', { n: photos.length }) : $t('food.send') }}
           </button>
         </div>
-        <button class="btn" :disabled="!photos.length || busy !== null" @click="sendPhotos">
-          {{ photos.length ? $t('food.sendN', { n: photos.length }) : $t('food.send') }}
-        </button>
-      </div>
+      </Transition>
 
-      <div v-if="panel === 'label' && !label" class="box accent">
-        <button class="btn" :disabled="busy !== null" @click="labelInput?.click()">
-          {{ $t('food.takeLabel') }}
-        </button>
-      </div>
+      <Transition name="expand">
+        <div v-if="panel === 'label' && !label" class="box accent">
+          <button class="btn" :disabled="busy !== null" @click="labelInput?.click()">
+            {{ $t('food.takeLabel') }}
+          </button>
+        </div>
+      </Transition>
 
       <div class="sr-only">
         <input
@@ -415,197 +419,216 @@ function addSaved(f: Food) {
         />
       </div>
 
-      <p v-if="busy" class="sub" role="status">{{ $t('food.reading') }}</p>
-      <p v-if="error" class="sub" role="alert" style="color: var(--danger)">{{ error }}</p>
+      <Transition name="fade">
+        <p v-if="busy" class="sub" role="status">{{ $t('food.reading') }}</p>
+      </Transition>
+      <Transition name="fade">
+        <p v-if="error" class="sub" role="alert" style="color: var(--danger)">{{ error }}</p>
+      </Transition>
 
       <!-- Nutrition label -->
-      <div v-if="panel === 'label' && label" class="box">
-        <div class="row" style="gap: 12px; align-items: flex-start">
-          <img :src="label.img" :alt="$t('food.labelPhoto')" class="thumb tall" />
-          <div class="col" style="gap: 2px; min-width: 0">
-            <span class="label-accent">{{ $t('food.labelRead') }}</span>
-            <span style="font-size: 17px; font-weight: 700">{{ label.food.name }}</span>
-            <span class="sub">{{
-              $t('food.labelServing', { unit: label.food.unit, n: label.perPack })
-            }}</span>
-            <span class="sub">
-              {{
-                $t('food.labelMacros', {
-                  p: label.food.p,
-                  c: label.food.c,
-                  f: label.food.f,
-                  k: label.food.k,
-                })
-              }}
-            </span>
+      <Transition name="expand">
+        <div v-if="panel === 'label' && label" class="box">
+          <div class="row" style="gap: 12px; align-items: flex-start">
+            <img :src="label.img" :alt="$t('food.labelPhoto')" class="thumb tall" />
+            <div class="col" style="gap: 2px; min-width: 0">
+              <span class="label-accent">{{ $t('food.labelRead') }}</span>
+              <span style="font-size: 17px; font-weight: 700">{{ label.food.name }}</span>
+              <span class="sub">{{
+                $t('food.labelServing', { unit: label.food.unit, n: label.perPack })
+              }}</span>
+              <span class="sub">
+                {{
+                  $t('food.labelMacros', {
+                    p: label.food.p,
+                    c: label.food.c,
+                    f: label.food.f,
+                    k: label.food.k,
+                  })
+                }}
+              </span>
+            </div>
+          </div>
+          <div class="between">
+            <span style="font-size: 15px; font-weight: 500">{{ $t('food.servings') }}</span>
+            <Stepper
+              soft
+              style="width: 160px; height: 44px"
+              :text="$t('food.servingsN', { n: lblQty })"
+              :less-label="$t('food.lessHalf')"
+              :more-label="$t('food.moreHalf')"
+              @less="lblQty = Math.max(0.5, lblQty - 0.5)"
+              @more="lblQty = Math.min(10, lblQty + 0.5)"
+            />
+          </div>
+          <label class="check"
+            ><input v-model="lblKeep" type="checkbox" />{{ $t('food.keep') }}</label
+          >
+          <p v-if="label.demo" class="note">{{ $t('food.demoNote') }}</p>
+          <div class="grid2">
+            <button class="btn md ghost" @click="toggleManual">{{ $t('food.editNumbers') }}</button>
+            <button class="btn md" @click="saveLabel">{{ $t('common.save') }}</button>
           </div>
         </div>
-        <div class="between">
-          <span style="font-size: 15px; font-weight: 500">{{ $t('food.servings') }}</span>
-          <Stepper
-            soft
-            style="width: 160px; height: 44px"
-            :text="$t('food.servingsN', { n: lblQty })"
-            :less-label="$t('food.lessHalf')"
-            :more-label="$t('food.moreHalf')"
-            @less="lblQty = Math.max(0.5, lblQty - 0.5)"
-            @more="lblQty = Math.min(10, lblQty + 0.5)"
-          />
-        </div>
-        <label class="check"
-          ><input v-model="lblKeep" type="checkbox" />{{ $t('food.keep') }}</label
-        >
-        <p v-if="label.demo" class="note">{{ $t('food.demoNote') }}</p>
-        <div class="grid2">
-          <button class="btn md ghost" @click="toggleManual">{{ $t('food.editNumbers') }}</button>
-          <button class="btn md" @click="saveLabel">{{ $t('common.save') }}</button>
-        </div>
-      </div>
+      </Transition>
 
       <!-- Manual -->
-      <div v-if="panel === 'manual'" class="box">
-        <span class="label-accent">{{ $t('food.manualTitle') }}</span>
-        <div class="grid2" style="grid-template-columns: 3fr 2fr">
-          <label class="col sub">
-            {{ $t('food.name') }}
-            <input v-model="m.name" class="field" type="text" :placeholder="$t('food.namePh')" />
-          </label>
-          <label class="col sub">
-            {{ $t('food.unit') }}
-            <input v-model="m.unit" class="field" type="text" :placeholder="$t('food.unitPh')" />
-          </label>
-        </div>
-        <div class="grid2">
-          <label v-for="fld in mFields" :key="fld.key" class="col sub">
-            {{ fld.label }}
-            <input
-              v-model="m[fld.key]"
-              class="field"
-              type="number"
-              inputmode="decimal"
-              :placeholder="fld.ph"
-            />
-          </label>
-        </div>
-        <span class="note">{{ $t('food.kcalHint') }}</span>
-        <div class="meals">
-          <button
-            v-for="x in MEALS"
-            :key="x"
-            class="chip"
-            :class="{ on: meal === x }"
-            @click="meal = x"
+      <Transition name="expand">
+        <div v-if="panel === 'manual'" class="box">
+          <span class="label-accent">{{ $t('food.manualTitle') }}</span>
+          <div class="grid2" style="grid-template-columns: 3fr 2fr">
+            <label class="col sub">
+              {{ $t('food.name') }}
+              <input v-model="m.name" class="field" type="text" :placeholder="$t('food.namePh')" />
+            </label>
+            <label class="col sub">
+              {{ $t('food.unit') }}
+              <input v-model="m.unit" class="field" type="text" :placeholder="$t('food.unitPh')" />
+            </label>
+          </div>
+          <div class="grid2">
+            <label v-for="fld in mFields" :key="fld.key" class="col sub">
+              {{ fld.label }}
+              <input
+                v-model="m[fld.key]"
+                class="field"
+                type="number"
+                inputmode="decimal"
+                :placeholder="fld.ph"
+              />
+            </label>
+          </div>
+          <span class="note">{{ $t('food.kcalHint') }}</span>
+          <div class="meals">
+            <button
+              v-for="x in MEALS"
+              :key="x"
+              class="chip"
+              :class="{ on: meal === x }"
+              @click="meal = x"
+            >
+              {{ $t(`meal.${x}`) }}
+            </button>
+          </div>
+          <label class="check"
+            ><input v-model="mKeep" type="checkbox" />{{ $t('food.alsoKeep') }}</label
           >
-            {{ $t(`meal.${x}`) }}
+          <button class="btn" :disabled="!mReady" @click="addManual">
+            {{ $t('food.addTo', { meal: $t(`meal.${meal}`) }) }}
           </button>
         </div>
-        <label class="check"
-          ><input v-model="mKeep" type="checkbox" />{{ $t('food.alsoKeep') }}</label
-        >
-        <button class="btn" :disabled="!mReady" @click="addManual">
-          {{ $t('food.addTo', { meal: $t(`meal.${meal}`) }) }}
-        </button>
-      </div>
+      </Transition>
 
       <!-- Saved foods -->
-      <div v-if="panel === 'saved'" class="box">
-        <div class="col" style="gap: 2px">
-          <span class="label-accent">{{ $t('food.savedTitle') }}</span>
-          <span class="note">{{ $t('food.savedSub') }}</span>
-        </div>
-        <div class="meals">
-          <button
-            v-for="x in MEALS"
-            :key="x"
-            class="chip"
-            :class="{ on: meal === x }"
-            @click="meal = x"
-          >
-            {{ $t(`meal.${x}`) }}
-          </button>
-        </div>
-        <div v-for="f in food.savedFor(meal)" :key="f.name" class="saved-row">
-          <span class="saved-name">
+      <Transition name="expand">
+        <div v-if="panel === 'saved'" class="box">
+          <div class="col" style="gap: 2px">
+            <span class="label-accent">{{ $t('food.savedTitle') }}</span>
+            <span class="note">{{ $t('food.savedSub') }}</span>
+          </div>
+          <div class="meals">
             <button
-              class="tip-btn"
-              :aria-expanded="tip === f.name"
-              @click="tip = tip === f.name ? null : f.name"
+              v-for="x in MEALS"
+              :key="x"
+              class="chip"
+              :class="{ on: meal === x }"
+              @click="meal = x"
             >
-              {{ f.name }}
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                <circle cx="8" cy="8" r="6.5" fill="none" stroke="#3A6EA5" stroke-width="1.5" />
-                <path
-                  d="M8 7.2v3.8M8 5v.01"
-                  fill="none"
-                  stroke="#3A6EA5"
-                  stroke-width="1.7"
-                  stroke-linecap="round"
-                />
-              </svg>
+              {{ $t(`meal.${x}`) }}
             </button>
-            <span v-if="tip === f.name" role="tooltip" class="tip">{{
-              $t('food.savedTip', { unit: gramsZh(f.unit), k: f.k, p: f.p })
-            }}</span>
-          </span>
-          <Stepper
-            class="mini"
-            :text="qtyOf(f.name)"
-            :less-label="$t('food.less', { name: f.name })"
-            :more-label="$t('food.more', { name: f.name })"
-            @less="setQty(f.name, qtyOf(f.name) - 1)"
-            @more="setQty(f.name, qtyOf(f.name) + 1)"
-          />
-          <button class="btn sm" @click="addSaved(f)">{{ $t('food.add') }}</button>
+          </div>
+          <div v-for="f in food.savedFor(meal)" :key="f.name" class="saved-row">
+            <span class="saved-name">
+              <button
+                class="tip-btn"
+                :aria-expanded="tip === f.name"
+                @click="tip = tip === f.name ? null : f.name"
+              >
+                {{ f.name }}
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6.5" fill="none" stroke="#3A6EA5" stroke-width="1.5" />
+                  <path
+                    d="M8 7.2v3.8M8 5v.01"
+                    fill="none"
+                    stroke="#3A6EA5"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+              <Transition name="fade">
+                <span v-if="tip === f.name" role="tooltip" class="tip">{{
+                  $t('food.savedTip', { unit: gramsZh(f.unit), k: f.k, p: f.p })
+                }}</span>
+              </Transition>
+            </span>
+            <Stepper
+              class="mini"
+              :text="qtyOf(f.name)"
+              :less-label="$t('food.less', { name: f.name })"
+              :more-label="$t('food.more', { name: f.name })"
+              @less="setQty(f.name, qtyOf(f.name) - 1)"
+              @more="setQty(f.name, qtyOf(f.name) + 1)"
+            />
+            <button class="btn sm" @click="addSaved(f)">{{ $t('food.add') }}</button>
+          </div>
+          <span v-if="!food.savedFor(meal).length" class="saved-empty">{{
+            $t('food.savedEmpty', { meal: $t(`meal.${meal}`) })
+          }}</span>
+          <span class="note">{{ $t('food.savedNote') }}</span>
         </div>
-        <span v-if="!food.savedFor(meal).length" class="saved-empty">{{
-          $t('food.savedEmpty', { meal: $t(`meal.${meal}`) })
-        }}</span>
-        <span class="note">{{ $t('food.savedNote') }}</span>
-      </div>
+      </Transition>
 
       <!-- Meal photo estimate -->
-      <div v-if="estimate" class="box">
-        <div class="row" style="gap: 12px; align-items: flex-start">
-          <img :src="estimate.img" :alt="$t('food.mealPhoto')" class="thumb" />
-          <div class="col" style="gap: 2px; min-width: 0">
-            <div class="between">
-              <span class="label-accent">{{ $t('food.estimate') }}</span>
-              <span class="note">{{
-                $t('food.estimateMeta', { meal: $t(`meal.${estimate.meal}`), time: estimate.time })
-              }}</span>
+      <Transition name="expand">
+        <div v-if="estimate" class="box">
+          <div class="row" style="gap: 12px; align-items: flex-start">
+            <img :src="estimate.img" :alt="$t('food.mealPhoto')" class="thumb" />
+            <div class="col" style="gap: 2px; min-width: 0">
+              <div class="between">
+                <span class="label-accent">{{ $t('food.estimate') }}</span>
+                <span class="note">{{
+                  $t('food.estimateMeta', {
+                    meal: $t(`meal.${estimate.meal}`),
+                    time: estimate.time,
+                  })
+                }}</span>
+              </div>
+              <span style="font-size: 17px; font-weight: 700">{{ estimate.food.name }}</span>
+              <span class="sub">
+                {{
+                  $t('food.macros', {
+                    p: estimate.food.p,
+                    c: estimate.food.c,
+                    f: estimate.food.f,
+                    k: estimate.food.k,
+                  })
+                }}
+              </span>
             </div>
-            <span style="font-size: 17px; font-weight: 700">{{ estimate.food.name }}</span>
-            <span class="sub">
-              {{
-                $t('food.macros', {
-                  p: estimate.food.p,
-                  c: estimate.food.c,
-                  f: estimate.food.f,
-                  k: estimate.food.k,
-                })
-              }}
-            </span>
+          </div>
+          <label class="check"><input v-model="keep" type="checkbox" />{{ $t('food.keep') }}</label>
+          <p v-if="estimate.demo" class="note">{{ $t('food.demoNote') }}</p>
+          <div class="grid2">
+            <button class="btn md ghost" @click="editEstimate">{{ $t('food.edit') }}</button>
+            <button class="btn md" @click="saveEstimate">{{ $t('common.save') }}</button>
           </div>
         </div>
-        <label class="check"><input v-model="keep" type="checkbox" />{{ $t('food.keep') }}</label>
-        <p v-if="estimate.demo" class="note">{{ $t('food.demoNote') }}</p>
-        <div class="grid2">
-          <button class="btn md ghost" @click="editEstimate">{{ $t('food.edit') }}</button>
-          <button class="btn md" @click="saveEstimate">{{ $t('common.save') }}</button>
-        </div>
-      </div>
+      </Transition>
 
       <div class="col" style="gap: 6px">
         <div class="between">
           <span class="label">{{ $t('food.eatenTitle') }}</span>
           <span class="note">{{ $t('food.eatenNote') }}</span>
         </div>
-        <div v-if="food.undo" class="undo" role="status">
-          <span>{{ $t('food.deleted', { name: food.undo.e.name }) }}</span>
-          <button @click="food.restore()">{{ $t('food.undo') }}</button>
-        </div>
+        <Transition name="fade">
+          <div v-if="food.undo" class="undo" role="status">
+            <span>{{ $t('food.deleted', { name: food.undo.e.name }) }}</span>
+            <button @click="food.restore()">{{ $t('food.undo') }}</button>
+          </div>
+        </Transition>
         <p v-if="!food.todays.length" class="sub">{{ $t('food.empty') }}</p>
-        <div v-else class="eaten-list">
+        <TransitionGroup v-else name="expand" tag="div" class="eaten-list">
           <div v-for="e in food.todays" :key="e.id" class="eaten-item">
             <button
               class="swipe-del"
@@ -631,7 +654,7 @@ function addSaved(f: Food) {
               <span class="sub" style="flex: none">{{ $t('food.proteinN', { n: e.p }) }}</span>
             </div>
           </div>
-        </div>
+        </TransitionGroup>
       </div>
     </div>
   </div>

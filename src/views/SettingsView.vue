@@ -414,32 +414,34 @@ async function signOut() {
         $t('settings.privacy')
       }}</a>
     </div>
-    <div v-if="confirming" class="overlay" @click.self="confirming = false">
-      <div
-        class="panel white modal"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="out-title"
-      >
-        <span id="out-title" style="font-size: 15px; font-weight: 700">{{
-          $t('settings.confirmTitle')
-        }}</span>
-        <span class="note">{{ $t('settings.confirmBody') }}</span>
-        <div class="grid2">
-          <button class="btn md ghost" :disabled="signingOut" @click="confirming = false">
-            {{ $t('common.cancel') }}
-          </button>
-          <button
-            class="btn md"
-            style="background: var(--danger-bg)"
-            :disabled="signingOut"
-            @click="signOut"
-          >
-            {{ $t('settings.confirm') }}
-          </button>
+    <Transition name="fade">
+      <div v-if="confirming" class="overlay" @click.self="confirming = false">
+        <div
+          class="panel white modal"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="out-title"
+        >
+          <span id="out-title" style="font-size: 15px; font-weight: 700">{{
+            $t('settings.confirmTitle')
+          }}</span>
+          <span class="note">{{ $t('settings.confirmBody') }}</span>
+          <div class="grid2">
+            <button class="btn md ghost" :disabled="signingOut" @click="confirming = false">
+              {{ $t('common.cancel') }}
+            </button>
+            <button
+              class="btn md"
+              style="background: var(--danger-bg)"
+              :disabled="signingOut"
+              @click="signOut"
+            >
+              {{ $t('settings.confirm') }}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </Transition>
   </div>
 </template>
 

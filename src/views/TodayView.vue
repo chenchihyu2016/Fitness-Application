@@ -325,37 +325,39 @@ function onDayPick(e: Event) {
       <p v-else-if="!program.loaded" class="note" style="margin: 0">{{ $t('today.demoPlan') }}</p>
     </div>
 
-    <div v-if="sync.status !== 'ok'" class="sync-banner">
-      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex: none">
-        <path
-          d="M3 13a4 4 0 0 1 1.2-7.8A5 5 0 0 1 14 6a3.5 3.5 0 0 1 2 6.4"
-          fill="none"
-          stroke="#D97757"
-          stroke-width="1.6"
-          stroke-linecap="round"
-        />
-        <path
-          d="M10 10v4M10 16.5v.1"
-          fill="none"
-          stroke="#D97757"
-          stroke-width="1.6"
-          stroke-linecap="round"
-        />
-      </svg>
-      <span class="col" style="flex: 1; min-width: 0; gap: 2px">
-        <span style="font-size: 15px; font-weight: 700">
-          {{
-            sync.status === 'syncing'
-              ? $t('today.sync.titleSyncing', { n: sync.pending })
-              : $t('today.sync.title', { n: sync.pending })
-          }}
+    <Transition name="expand">
+      <div v-if="sync.status !== 'ok'" class="sync-banner">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex: none">
+          <path
+            d="M3 13a4 4 0 0 1 1.2-7.8A5 5 0 0 1 14 6a3.5 3.5 0 0 1 2 6.4"
+            fill="none"
+            stroke="#D97757"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
+          <path
+            d="M10 10v4M10 16.5v.1"
+            fill="none"
+            stroke="#D97757"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
+        </svg>
+        <span class="col" style="flex: 1; min-width: 0; gap: 2px">
+          <span style="font-size: 15px; font-weight: 700">
+            {{
+              sync.status === 'syncing'
+                ? $t('today.sync.titleSyncing', { n: sync.pending })
+                : $t('today.sync.title', { n: sync.pending })
+            }}
+          </span>
+          <span class="note" style="line-height: 1.5">{{ $t('today.sync.body') }}</span>
         </span>
-        <span class="note" style="line-height: 1.5">{{ $t('today.sync.body') }}</span>
-      </span>
-      <button class="btn sm" :disabled="sync.status === 'syncing'" @click="sync.retry()">
-        {{ sync.status === 'syncing' ? $t('today.sync.retrying') : $t('today.sync.retry') }}
-      </button>
-    </div>
+        <button class="btn sm" :disabled="sync.status === 'syncing'" @click="sync.retry()">
+          {{ sync.status === 'syncing' ? $t('today.sync.retrying') : $t('today.sync.retry') }}
+        </button>
+      </div>
+    </Transition>
 
     <div class="body">
       <p v-if="weekEmpty" class="sub empty">{{ $t('today.emptyWeek') }}</p>
@@ -464,11 +466,13 @@ function onDayPick(e: Event) {
           >
             <div v-if="finished.length" class="col" style="gap: 6px">
               <span class="label">{{ $t('today.finished') }}</span>
-              <button v-for="f in finished" :key="f.key" class="done-row" @click="f.pick()">
-                <CheckIcon />
-                <span class="grow">{{ f.name }}</span>
-                <span class="sub">{{ f.count }}</span>
-              </button>
+              <TransitionGroup name="expand" tag="div" class="col" style="gap: 6px">
+                <button v-for="f in finished" :key="f.key" class="done-row" @click="f.pick()">
+                  <CheckIcon />
+                  <span class="grow">{{ f.name }}</span>
+                  <span class="sub">{{ f.count }}</span>
+                </button>
+              </TransitionGroup>
             </div>
 
             <!-- Cardio -->
@@ -658,50 +662,52 @@ function onDayPick(e: Event) {
                       @more="training.stepReps(1)"
                     />
                   </div>
-                  <button v-if="!rest" class="btn" @click="record">
-                    {{ k < total ? $t('today.record') : $t('today.addSet') }}
-                  </button>
-                  <div v-else class="col" style="gap: 8px">
-                    <div
-                      class="rest-bar"
-                      role="timer"
-                      :aria-label="$t('today.restAria', { time: mmss(left) })"
-                    >
-                      <div :style="{ width: restPct + '%' }"></div>
-                      <span>
-                        <span style="font-size: 13px; font-weight: 500; color: var(--text-2)">{{
-                          $t('today.rest')
-                        }}</span>
-                        <span class="num">{{ mmss(left) }}</span>
-                      </span>
+                  <Transition name="fade" mode="out-in">
+                    <button v-if="!rest" class="btn" @click="record">
+                      {{ k < total ? $t('today.record') : $t('today.addSet') }}
+                    </button>
+                    <div v-else class="col" style="gap: 8px">
+                      <div
+                        class="rest-bar"
+                        role="timer"
+                        :aria-label="$t('today.restAria', { time: mmss(left) })"
+                      >
+                        <div :style="{ width: restPct + '%' }"></div>
+                        <span>
+                          <span style="font-size: 13px; font-weight: 500; color: var(--text-2)">{{
+                            $t('today.rest')
+                          }}</span>
+                          <span class="num">{{ mmss(left) }}</span>
+                        </span>
+                      </div>
+                      <div class="grid3">
+                        <button
+                          class="btn ghost"
+                          style="height: 40px; font-size: 15px"
+                          :aria-label="$t('today.restLessAria')"
+                          @click="training.shiftRest(-15)"
+                        >
+                          {{ $t('today.restLess') }}
+                        </button>
+                        <button
+                          class="btn ghost"
+                          style="height: 40px; font-size: 15px"
+                          :aria-label="$t('today.restMoreAria')"
+                          @click="training.shiftRest(15)"
+                        >
+                          {{ $t('today.restMore') }}
+                        </button>
+                        <button
+                          class="btn dark"
+                          style="height: 40px; font-size: 15px"
+                          @click="training.skipRest()"
+                        >
+                          {{ $t('today.skip') }}
+                        </button>
+                      </div>
+                      <span class="note">{{ restNote }}</span>
                     </div>
-                    <div class="grid3">
-                      <button
-                        class="btn ghost"
-                        style="height: 40px; font-size: 15px"
-                        :aria-label="$t('today.restLessAria')"
-                        @click="training.shiftRest(-15)"
-                      >
-                        {{ $t('today.restLess') }}
-                      </button>
-                      <button
-                        class="btn ghost"
-                        style="height: 40px; font-size: 15px"
-                        :aria-label="$t('today.restMoreAria')"
-                        @click="training.shiftRest(15)"
-                      >
-                        {{ $t('today.restMore') }}
-                      </button>
-                      <button
-                        class="btn dark"
-                        style="height: 40px; font-size: 15px"
-                        @click="training.skipRest()"
-                      >
-                        {{ $t('today.skip') }}
-                      </button>
-                    </div>
-                    <span class="note">{{ restNote }}</span>
-                  </div>
+                  </Transition>
                   <span class="note">{{ syncNote }}</span>
                 </div>
 
@@ -714,22 +720,29 @@ function onDayPick(e: Event) {
 
               <div v-if="upcoming.length" class="col" style="gap: 6px">
                 <span class="label">{{ $t('today.next') }}</span>
-                <button v-for="u in upcoming" :key="u.i" class="next-row" @click="training.go(u.i)">
-                  <span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 500">{{
-                    u.name
-                  }}</span>
-                  <span class="count" :class="{ part: u.n > 0 }">{{ u.n }}/{{ u.total }}</span>
-                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                    <path
-                      d="M6 3l5 5-5 5"
-                      fill="none"
-                      stroke="#8A857E"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                </button>
+                <TransitionGroup name="expand" tag="div" class="col" style="gap: 6px">
+                  <button
+                    v-for="u in upcoming"
+                    :key="u.i"
+                    class="next-row"
+                    @click="training.go(u.i)"
+                  >
+                    <span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 500">{{
+                      u.name
+                    }}</span>
+                    <span class="count" :class="{ part: u.n > 0 }">{{ u.n }}/{{ u.total }}</span>
+                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                      <path
+                        d="M6 3l5 5-5 5"
+                        fill="none"
+                        stroke="#8A857E"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </button>
+                </TransitionGroup>
               </div>
             </template>
           </div>
