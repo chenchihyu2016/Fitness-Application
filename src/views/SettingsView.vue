@@ -7,6 +7,8 @@ import { DEMO_PLAN_READ } from '../data/demo'
 import { t } from '../i18n'
 import { MODEL_NAME, useAccountStore } from '../stores/account'
 import type { Provider } from '../stores/account'
+import { pickSheet, pickerReady } from '../lib/picker'
+import { useProgramStore } from '../stores/program'
 import { useSyncStore } from '../stores/sync'
 import { useTrainingStore } from '../stores/training'
 
@@ -26,6 +28,18 @@ async function signIn() {
 }
 
 const initial = computed(() => (account.session?.name || 'G').slice(0, 1))
+
+const program = useProgramStore()
+const pickError = ref('')
+async function choose() {
+  pickError.value = ''
+  try {
+    const doc = await pickSheet(account.token, t('settings.pickSheetTitle'))
+    if (doc) sheetUrl.value = doc.url || `https://docs.google.com/spreadsheets/d/${doc.id}/edit`
+  } catch {
+    pickError.value = t('settings.pickFail')
+  }
+}
 
 const sheetText = computed(() => {
   if (account.sheetConnected) return t('settings.sheetOk')
@@ -171,6 +185,16 @@ async function signOut() {
               $t('settings.sheetDeniedNote')
             }}</span>
           </label>
+          <button
+            v-if="account.signedIn && !account.demo && pickerReady()"
+            class="btn md ghost"
+            @click="choose"
+          >
+            {{ $t('settings.pickSheet') }}
+          </button>
+          <p v-if="pickError" class="sub" role="alert" style="margin: 0; color: var(--danger)">
+            {{ pickError }}
+          </p>
           <span class="note">{{ $t('settings.sheetNote') }}</span>
 
           <div class="panel">
@@ -179,7 +203,12 @@ async function signOut() {
                 $t('settings.planTitle')
               }}</span>
               <span class="sub">{{ planStatus }}</span>
-              <span class="bad-text" style="font-weight: 500">{{ $t('settings.planDemo') }}</span>
+              <span v-if="program.loaded" class="ok-text" style="font-weight: 500">{{
+                $t('settings.planLoaded', { title: program.title, n: program.weeks.length })
+              }}</span>
+              <span v-else class="bad-text" style="font-weight: 500">{{
+                $t('settings.planDemo')
+              }}</span>
             </div>
             <template v-if="planRead === 'idle'">
               <button class="btn md ghost" @click="account.readPlan()">

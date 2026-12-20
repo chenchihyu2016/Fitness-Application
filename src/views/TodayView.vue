@@ -7,12 +7,20 @@ import type { CardioType, Intensity } from '../data/types'
 import { t } from '../i18n'
 import { kg, lowestWeight, md, mmss, round1, shortKg } from '../lib/format'
 import { useNow } from '../composables/useNow'
+import { useProgramStore } from '../stores/program'
 import { useSyncStore } from '../stores/sync'
 import { useTrainingStore } from '../stores/training'
 
 const training = useTrainingStore()
 const sync = useSyncStore()
 const { lifts, cur, day, mode, plan, rest, weight, reps } = storeToRefs(training)
+const program = useProgramStore()
+const weekLabel = computed(() =>
+  plan.value.range
+    ? t('today.weekRange', { week: plan.value.week, range: plan.value.range })
+    : t('today.weekNoDate', { week: plan.value.week }),
+)
+const weekEmpty = computed(() => plan.value.days.every((d) => d.lifts.length === 0))
 const now = useNow()
 
 const panel = ref<'days' | 'weight' | null>(null)
@@ -244,6 +252,60 @@ function pickCardio() {
           {{ bwSaved !== null ? `${bwSaved.toFixed(1)} kg` : $t('today.weightChip') }}
         </button>
       </div>
+      <div class="week-bar">
+        <button
+          class="wk-arrow"
+          :aria-label="$t('today.prevWeek')"
+          :disabled="!program.loaded || program.selected === 0"
+          @click="program.step(-1)"
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M10 3L5 8l5 5"
+              fill="none"
+              stroke="#D97757"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <span class="wk-label">{{ weekLabel }}</span>
+        <button
+          class="wk-arrow"
+          :aria-label="$t('today.nextWeek')"
+          :disabled="!program.loaded || program.selected >= program.weeks.length - 1"
+          @click="program.step(1)"
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M6 3l5 5-5 5"
+              fill="none"
+              stroke="#D97757"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <button
+          v-if="program.loaded || program.status === 'error'"
+          class="wk-reload"
+          :disabled="program.status === 'reading'"
+          @click="program.read()"
+        >
+          {{ program.status === 'reading' ? $t('today.reloading') : $t('today.reload') }}
+        </button>
+      </div>
+      <p
+        v-if="program.status === 'error'"
+        class="note"
+        role="alert"
+        style="margin: 0; color: var(--danger)"
+      >
+        {{ $t('today.reloadFail') }}
+      </p>
+      <p v-else-if="!program.loaded" class="note" style="margin: 0">{{ $t('today.demoPlan') }}</p>
       <div class="row" style="gap: 10px; margin-top: 6px">
         <div class="bar"><div :style="{ width: barPct + '%' }"></div></div>
         <span class="sub" :class="{ 'rest-text': rest }">{{ progress }}</span>
@@ -317,6 +379,8 @@ function pickCardio() {
     </div>
 
     <div class="body">
+      <p v-if="weekEmpty" class="sub empty">{{ $t('today.emptyWeek') }}</p>
+
       <div v-if="finished.length" class="col" style="gap: 6px">
         <span class="label">{{ $t('today.finished') }}</span>
         <button v-for="f in finished" :key="f.key" class="done-row" @click="f.pick()">
@@ -585,6 +649,51 @@ function pickCardio() {
 </template>
 
 <style scoped>
+.week-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.wk-arrow {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wk-arrow:disabled {
+  opacity: 0.35;
+}
+.wk-label {
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wk-reload {
+  margin-left: auto;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.empty {
+  border-radius: 14px;
+  background: var(--soft-2);
+  padding: 16px;
+  margin: 0;
+}
 .day-btn {
   height: 36px;
   padding: 0 14px;

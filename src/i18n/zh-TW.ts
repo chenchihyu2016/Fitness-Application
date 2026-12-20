@@ -14,6 +14,16 @@ export default {
   today: {
     title: '今日訓練',
     dateWeek: '{date} 週{wd} · {week}',
+    prevWeek: '上一週',
+    nextWeek: '下一週',
+    weekRange: '{week} · {range}',
+    weekNoDate: '{week} · 還沒排日期',
+    reload: '重新讀取課表',
+    reloading: '讀取中…',
+    reloadFail: '課表沒有讀成功，請確認網路，或到設定重新選一次試算表。',
+    demoPlan: '示範課表。到設定選你的試算表後，會改讀你的課表。',
+    emptyWeek: '這一週還沒有排課表。',
+    readFrom: '讀自「{title}」',
     sync: {
       ok: '已同步',
       syncing: '同步中…',
@@ -88,7 +98,7 @@ export default {
     restNextDone: '已做完',
     syncNote:
       '同步時寫進「訓練Log」，也回填本週課表 DAY {day} 的「{name}」：重量 {w}、次數 {r}、組數 {n}',
-    emptyDay: 'DAY {day} 還沒有讀到課表。到設定頁接上試算表、讓 AI 讀過課表後就會出現。',
+    emptyDay: 'DAY {day} 沒有安排動作。',
     restDoneTitle: '休息結束',
     restDoneBody: '下一組可以開始了',
   },
@@ -209,6 +219,10 @@ export default {
     sheetDeniedNote:
       '目前的登入權限只能讀寫 App 自己建立或你在 Google 檔案選擇器裡選的試算表，貼連結還不夠。下一版會加上選擇器。',
     planDemo: '下面是示範資料，還沒有讀你的試算表。',
+    pickSheet: '從 Google 雲端硬碟選試算表',
+    pickSheetTitle: '選擇你的訓練試算表',
+    pickFail: '選擇器沒有打開，請確認已登入後再試一次。',
+    planLoaded: '已讀取第一個分頁「{title}」，共 {n} 週',
     sheetOk: '已連線 · 可以讀寫這份試算表',
     folderOk: '已連線 · 照片和影片會存到這裡',
     notSignedIn: '未登入',

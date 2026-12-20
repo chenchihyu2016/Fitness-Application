@@ -7,6 +7,7 @@ import { uid } from '../lib/id'
 import { load, save } from '../lib/storage'
 import { t } from '../i18n'
 import { useGoalsStore } from './goals'
+import { useProgramStore } from './program'
 import { useSyncStore } from './sync'
 
 export interface DoneSet {
@@ -45,7 +46,9 @@ function emptyLog(day: number, lifts: Lift[]): DayLog {
 }
 
 export const useTrainingStore = defineStore('training', () => {
-  const plan = ref(DEMO_PLAN)
+  const program = useProgramStore()
+  /** The week chosen on the training page, from the sheet; the demo week until it is read. */
+  const plan = computed(() => program.week ?? DEMO_PLAN)
   const day = ref<number>(load('day', 3))
   const mode = ref<'lift' | 'cardio'>('lift')
   const lifts = computed<Lift[]>(() => liftsOf(day.value))
@@ -57,11 +60,12 @@ export const useTrainingStore = defineStore('training', () => {
   const logs = ref<Record<string, DayLog>>(
     Object.fromEntries(Object.entries(stored).filter(([, l]) => l.date === today())),
   )
+  const key = (n: number) => `${plan.value.week}:${n}`
   const ensure = (n: number) => {
-    if (!logs.value[n]) logs.value[n] = emptyLog(n, liftsOf(n))
+    if (!logs.value[key(n)]) logs.value[key(n)] = emptyLog(n, liftsOf(n))
   }
   ensure(day.value)
-  const log = computed(() => logs.value[day.value])
+  const log = computed(() => logs.value[key(day.value)] ?? emptyLog(day.value, lifts.value))
   watch(logs, (v) => save('logs', v), { deep: true })
   watch(day, (v) => save('day', v))
 
@@ -94,6 +98,20 @@ export const useTrainingStore = defineStore('training', () => {
     reps.value = t.reps
   }
   go(cur.value)
+
+  // A new week, or the sheet read for the first time: keep the day if that week has it.
+  watch(
+    () => plan.value.week + '|' + plan.value.days.length,
+    () => {
+      const has = (n: number) => liftsOf(n).length > 0
+      if (!has(day.value)) {
+        const first = plan.value.days.find((d) => d.lifts.length)
+        if (first) day.value = first.day
+      }
+      ensure(day.value)
+      go(firstOpen())
+    },
+  )
 
   function pickDay(n: number) {
     ensure(n)
