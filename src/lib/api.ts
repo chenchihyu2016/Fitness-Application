@@ -50,8 +50,14 @@ export async function imageToBase64(
   return { data: canvas.toDataURL('image/jpeg', 0.85).split(',')[1], mediaType: 'image/jpeg' }
 }
 
-/** Grabs three frames (start, middle, end) from a video file as JPEG base64. */
-export async function videoFrames(file: Blob, count = 3, max = 960): Promise<string[]> {
+/** How many frames the form check sends to the AI. */
+export const FORM_FRAMES = 8
+
+/**
+ * Grabs frames spread evenly across a video, as JPEG base64. Frames are shrunk to at most 640 px
+ * so 8 of them stay small and cheap. A very short clip gives as many distinct frames as it has.
+ */
+export async function videoFrames(file: Blob, count = FORM_FRAMES, max = 640): Promise<string[]> {
   const url = URL.createObjectURL(file)
   try {
     const video = document.createElement('video')
@@ -68,11 +74,13 @@ export async function videoFrames(file: Blob, count = 3, max = 960): Promise<str
     canvas.height = Math.round(video.videoHeight * scale)
     const ctx = canvas.getContext('2d')!
     const frames: string[] = []
+    // About 4 distinct frames per second of video at most, so a 1-second clip isn't 8 copies.
+    count = Math.max(1, Math.min(count, Math.floor(video.duration * 4) || 1))
     for (let i = 0; i < count; i++) {
       video.currentTime = (video.duration * (i + 0.5)) / count
       await new Promise((r) => (video.onseeked = r))
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-      frames.push(canvas.toDataURL('image/jpeg', 0.8).split(',')[1])
+      frames.push(canvas.toDataURL('image/jpeg', 0.75).split(',')[1])
     }
     return frames
   } finally {

@@ -155,7 +155,7 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
       if (path === '/api/ai/form') {
         const b = await body<{ frames?: unknown; lift?: unknown; set?: unknown }>(req)
         const frames = Array.isArray(b?.frames) ? b.frames.filter((f) => typeof f === 'string') : []
-        if (frames.length < 1 || frames.length > 3) return fail(400, 'input')
+        if (frames.length < 1 || frames.length > 8) return fail(400, 'input')
         const r = await checkForm(apiKey, frames, String(b?.lift ?? ''), String(b?.set ?? ''))
         return json(r)
       }

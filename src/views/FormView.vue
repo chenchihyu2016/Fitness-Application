@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { DEMO_FORM_TIPS } from '../data/demo'
 import { t } from '../i18n'
-import { api, videoFrames } from '../lib/api'
+import { FORM_FRAMES, api, videoFrames } from '../lib/api'
 import type { FormAdvice } from '../lib/api'
 import { kg } from '../lib/format'
 import { useAccountStore } from '../stores/account'
@@ -30,6 +30,8 @@ const subtitle = computed(() =>
 const input = ref<HTMLInputElement | null>(null)
 const video = ref('')
 const frames = ref<string[]>([])
+/** Empty slots before a video, then one per frame grabbed. */
+const shown = computed(() => frames.value.length || FORM_FRAMES)
 const tips = ref<string[]>([])
 const demo = ref(false)
 const busy = ref(false)
@@ -124,16 +126,18 @@ function saveNote() {
 
       <div class="col" style="gap: 6px">
         <span class="label">{{ $t('form.frames') }}</span>
-        <div class="grid3">
-          <div v-for="i in 3" :key="i" class="frame" :class="{ mid: i === 2 }">
+        <TransitionGroup name="fade" tag="div" class="frames">
+          <div v-for="i in shown" :key="i" class="frame">
             <img v-if="frames[i - 1]" :src="`data:image/jpeg;base64,${frames[i - 1]}`" alt="" />
           </div>
-        </div>
+        </TransitionGroup>
       </div>
 
       <div class="card">
         <span style="font-size: 15px; font-weight: 700">{{ $t('form.advice') }}</span>
-        <p v-if="busy" class="sub" role="status" style="margin: 0">{{ $t('form.analyzing') }}</p>
+        <p v-if="busy" class="sub" role="status" style="margin: 0">
+          {{ $t('form.analyzing', { n: shown }) }}
+        </p>
         <p v-else-if="error" class="sub" role="alert" style="margin: 0; color: var(--danger)">
           {{ error }}
         </p>
@@ -147,7 +151,9 @@ function saveNote() {
           <span class="badge">{{ i + 1 }}</span>
           <span style="font-size: 15px; line-height: 1.5">{{ tip }}</span>
         </div>
-        <span class="note">{{ demo && tips.length ? $t('form.demoNote') : $t('form.limit') }}</span>
+        <span class="note">{{
+          demo && tips.length ? $t('form.demoNote') : $t('form.limit', { n: shown })
+        }}</span>
       </div>
 
       <p v-if="saved" class="sub" role="status" style="margin: 0">{{ saved }}</p>
@@ -182,8 +188,10 @@ function saveNote() {
   background: var(--line-3);
   overflow: hidden;
 }
-.frame.mid {
-  box-shadow: inset 0 0 0 2px var(--accent);
+.frames {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 .frame img {
   width: 100%;

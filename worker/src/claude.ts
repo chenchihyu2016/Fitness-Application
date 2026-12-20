@@ -101,7 +101,7 @@ export function checkForm(
     ...frames.map((data) => img({ data, mediaType: 'image/jpeg' })),
     {
       type: 'text',
-      text: `這 3 張是同一組「${lift}」的側面錄影截圖（開始、中間、結束）。${set}\n從畫面看得到的地方給 2 到 3 點動作建議，例如槓鈴路徑、關節角度、身體穩定。看不出來的就不要猜。`,
+      text: `這 ${frames.length} 張是同一組「${lift}」的錄影截圖，照時間順序從頭到尾平均截取。${set}\n從畫面看得到的地方給 2 到 3 點動作建議，例如槓鈴路徑、關節角度、身體穩定、整組前後動作有沒有走樣。看不出來的就不要猜。`,
     },
   ])
 }
