@@ -99,31 +99,37 @@ function back() {
             {{ $t(`goals.modes.${m}`) }}
           </button>
         </div>
-        <span class="sub" style="line-height: 1.5">{{ $t(`goals.modeNotes.${form.mode}`) }}</span>
+        <Transition name="fade" mode="out-in">
+          <span :key="form.mode" class="sub" style="line-height: 1.5">{{
+            $t(`goals.modeNotes.${form.mode}`)
+          }}</span>
+        </Transition>
       </section>
 
-      <div class="target">
-        <span class="label">{{ $t('goals.daily') }}</span>
-        <span class="row" style="align-items: baseline; gap: 6px">
-          <span class="kcal num">{{ result ? fmt(result.kcal) : '—' }}</span>
-          <span v-if="result" class="sub">{{ $t('goals.kcalUnit') }}</span>
-        </span>
-        <span class="note">{{ kcalNote }}</span>
-        <div class="grid3">
-          <div class="col" style="gap: 2px">
-            <span class="note">{{ $t('goals.protein') }}</span>
-            <span class="stat">{{ protein }} g</span>
-          </div>
-          <div class="col" style="gap: 2px">
-            <span class="note">{{ diffLabel }}</span>
-            <span class="stat">{{ deficit }}</span>
-          </div>
-          <div class="col" style="gap: 2px">
-            <span class="note">{{ $t('goals.weeks') }}</span>
-            <span class="stat">{{ weeks }}</span>
+      <Transition name="fade" mode="out-in">
+        <div :key="form.mode" class="target">
+          <span class="label">{{ $t('goals.daily') }}</span>
+          <span class="row" style="align-items: baseline; gap: 6px">
+            <span class="kcal num">{{ result ? fmt(result.kcal) : '—' }}</span>
+            <span v-if="result" class="sub">{{ $t('goals.kcalUnit') }}</span>
+          </span>
+          <span class="note">{{ kcalNote }}</span>
+          <div class="grid3">
+            <div class="col" style="gap: 2px">
+              <span class="note">{{ $t('goals.protein') }}</span>
+              <span class="stat">{{ protein }} g</span>
+            </div>
+            <div class="col" style="gap: 2px">
+              <span class="note">{{ diffLabel }}</span>
+              <span class="stat">{{ deficit }}</span>
+            </div>
+            <div class="col" style="gap: 2px">
+              <span class="note">{{ $t('goals.weeks') }}</span>
+              <span class="stat">{{ weeks }}</span>
+            </div>
           </div>
         </div>
-      </div>
+      </Transition>
 
       <section class="col" style="gap: 8px">
         <h2 class="section-title">{{ $t('goals.body') }}</h2>
@@ -147,10 +153,12 @@ function back() {
             <input v-model="form.weight" class="field" type="number" inputmode="decimal" />
             <span class="note">{{ $t('goals.weightAuto') }}</span>
           </label>
-          <label v-if="form.mode !== 'keep'" class="col sub">
-            {{ $t('goals.goal') }}
-            <input v-model="form.goal" class="field" type="number" inputmode="decimal" />
-          </label>
+          <Transition name="fade">
+            <label v-if="form.mode !== 'keep'" class="col sub">
+              {{ $t('goals.goal') }}
+              <input v-model="form.goal" class="field" type="number" inputmode="decimal" />
+            </label>
+          </Transition>
         </div>
         <span class="sub">{{ $t('goals.sex') }}</span>
         <div class="grid2">
@@ -178,36 +186,38 @@ function back() {
         </button>
       </section>
 
-      <section v-if="form.mode !== 'keep'" class="col" style="gap: 8px">
-        <h2 class="section-title">
-          {{ form.mode === 'bulk' ? $t('goals.bulkPace') : $t('goals.pace') }}
-        </h2>
-        <div v-if="form.mode === 'bulk'" class="grid3">
-          <button
-            v-for="v in BULK_PACES"
-            :key="v"
-            class="btn md"
-            :class="{ ghost: form.bulkPace !== v }"
-            @click="form.bulkPace = v"
-          >
-            {{ $t('goals.paceN', { n: v }) }}
-          </button>
-        </div>
-        <div v-else class="grid3">
-          <button
-            v-for="v in PACES"
-            :key="v"
-            class="btn md"
-            :class="{ ghost: form.pace !== v }"
-            @click="form.pace = v"
-          >
-            {{ $t('goals.paceN', { n: v }) }}
-          </button>
-        </div>
-        <span class="note">{{
-          form.mode === 'bulk' ? $t('goals.bulkPaceNote') : $t('goals.paceNote')
-        }}</span>
-      </section>
+      <Transition name="fade" mode="out-in">
+        <section v-if="form.mode !== 'keep'" :key="form.mode" class="col" style="gap: 8px">
+          <h2 class="section-title">
+            {{ form.mode === 'bulk' ? $t('goals.bulkPace') : $t('goals.pace') }}
+          </h2>
+          <div v-if="form.mode === 'bulk'" class="grid3">
+            <button
+              v-for="v in BULK_PACES"
+              :key="v"
+              class="btn md"
+              :class="{ ghost: form.bulkPace !== v }"
+              @click="form.bulkPace = v"
+            >
+              {{ $t('goals.paceN', { n: v }) }}
+            </button>
+          </div>
+          <div v-else class="grid3">
+            <button
+              v-for="v in PACES"
+              :key="v"
+              class="btn md"
+              :class="{ ghost: form.pace !== v }"
+              @click="form.pace = v"
+            >
+              {{ $t('goals.paceN', { n: v }) }}
+            </button>
+          </div>
+          <span class="note">{{
+            form.mode === 'bulk' ? $t('goals.bulkPaceNote') : $t('goals.paceNote')
+          }}</span>
+        </section>
+      </Transition>
 
       <button class="btn lg" style="width: 100%" @click="save">
         {{ savedFlash ? $t('goals.saved') : $t('goals.save') }}

@@ -388,3 +388,32 @@ select,
 textarea {
   font-size: 16px;
 }
+
+/* Fades for content that changes in place: goal modes, weeks, pages, sections. */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+.expand-enter-active,
+.expand-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+.expand-enter-from,
+.expand-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active,
+  .fade-leave-active,
+  .expand-enter-active,
+  .expand-leave-active {
+    transition: none;
+  }
+}

@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import StatusIcon from '../components/StatusIcon.vue'
 import Stepper from '../components/Stepper.vue'
-import { DEMO_PLAN_READ } from '../data/demo'
 import { t } from '../i18n'
 import { MODEL_NAME, useAccountStore } from '../stores/account'
 import type { Provider } from '../stores/account'
@@ -15,7 +14,7 @@ import { useTrainingStore } from '../stores/training'
 const account = useAccountStore()
 const sync = useSyncStore()
 const training = useTrainingStore()
-const { sheetUrl, folder, keepDays, provider, planRead, savedTab } = storeToRefs(account)
+const { sheetUrl, folder, keepDays, provider, savedTab } = storeToRefs(account)
 
 const loginError = ref('')
 async function signIn() {
@@ -48,7 +47,9 @@ const sheetText = computed(() => {
   return t('settings.notConnected')
 })
 const planStatus = computed(() =>
-  t('settings.planStatus', { week: training.plan.week, date: account.planMapDate }),
+  program.loaded
+    ? t('settings.planStatus', { title: program.title, week: training.plan.week })
+    : t('settings.planNoSheet'),
 )
 
 const providers: Provider[] = ['claude', 'openai']
@@ -223,49 +224,62 @@ async function signOut() {
                 $t('settings.planDemo')
               }}</span>
             </div>
-            <template v-if="planRead === 'idle'">
-              <button class="btn md ghost" @click="account.readPlan()">
-                {{ $t('settings.planRead') }}
-              </button>
-              <span class="note">{{ $t('settings.planReadNote') }}</span>
-            </template>
-            <p v-else-if="planRead === 'reading'" class="sub" role="status" style="margin: 0">
-              {{ $t('settings.planReading') }}
-            </p>
-            <template v-else>
-              <div
-                class="col"
-                style="gap: 6px; background: var(--bg); border-radius: 12px; padding: 12px"
+            <template v-if="program.loaded">
+              <template v-if="program.aiStatus === 'idle' || program.aiStatus === 'error'">
+                <button class="btn md ghost" :disabled="!account.aiReady" @click="program.aiRead()">
+                  {{ $t('settings.planRead', { week: training.plan.week }) }}
+                </button>
+                <span class="note">{{
+                  account.aiReady ? $t('settings.planReadNote') : $t('settings.planNeedKey')
+                }}</span>
+                <p
+                  v-if="program.aiStatus === 'error'"
+                  class="sub"
+                  role="alert"
+                  style="margin: 0; color: var(--danger)"
+                >
+                  {{ $t('settings.planFail') }}
+                </p>
+              </template>
+              <p
+                v-else-if="program.aiStatus === 'reading'"
+                class="sub"
+                role="status"
+                style="margin: 0"
               >
-                <span class="between">
-                  <span style="font-size: 13px; font-weight: 700">{{
-                    $t('settings.planResult')
-                  }}</span>
-                  <span class="sub">{{
-                    $t('settings.planRange', {
-                      week: training.plan.week,
-                      range: training.plan.range,
-                    })
-                  }}</span>
-                </span>
-                <span v-for="d in DEMO_PLAN_READ" :key="d.day" class="between sub">
-                  <span>{{ $t('settings.planDay', { day: d.day, date: d.date }) }}</span>
-                  <span>{{ $t('settings.planLifts', { n: d.lifts }) }}</span>
-                </span>
-              </div>
-              <div class="col" style="gap: 2px">
-                <span style="font-size: 13px; font-weight: 700">{{ $t('settings.planMap') }}</span>
-                <span class="note">{{ $t('settings.planMapBody') }}</span>
-              </div>
-              <div class="grid2">
-                <button class="btn md ghost" @click="account.readPlan()">
-                  {{ $t('settings.planRetry') }}
-                </button>
-                <button class="btn md" @click="account.acceptPlan()">
-                  {{ $t('settings.planAccept') }}
-                </button>
-              </div>
-              <span class="note">{{ $t('settings.planCost') }}</span>
+                {{ $t('settings.planReading', { week: training.plan.week }) }}
+              </p>
+              <template v-else-if="program.aiWeek">
+                <div
+                  class="col"
+                  style="gap: 6px; background: var(--bg); border-radius: 12px; padding: 12px"
+                >
+                  <span class="between">
+                    <span style="font-size: 13px; font-weight: 700">{{
+                      $t('settings.planResult')
+                    }}</span>
+                    <span class="sub">{{
+                      $t('settings.planRange', {
+                        week: program.aiWeek.week,
+                        range: program.aiWeek.range,
+                      })
+                    }}</span>
+                  </span>
+                  <span v-for="d in program.aiWeek.days" :key="d.day" class="between sub">
+                    <span>{{ $t('settings.planDay', { day: d.day, date: d.date || '—' }) }}</span>
+                    <span>{{ $t('settings.planLifts', { n: d.lifts.length }) }}</span>
+                  </span>
+                </div>
+                <div class="grid2">
+                  <button class="btn md ghost" @click="program.dropAi()">
+                    {{ $t('settings.planKeep') }}
+                  </button>
+                  <button class="btn md" @click="program.acceptAi()">
+                    {{ $t('settings.planAccept') }}
+                  </button>
+                </div>
+                <span class="note">{{ $t('settings.planCost') }}</span>
+              </template>
             </template>
           </div>
 

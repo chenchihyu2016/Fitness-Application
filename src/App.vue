@@ -15,7 +15,11 @@ const showNav = computed(() => route.meta.nav !== false)
 
 <template>
   <div class="app">
-    <RouterView />
+    <RouterView v-slot="{ Component, route: r }">
+      <Transition name="fade" mode="out-in">
+        <component :is="Component" :key="r.path" />
+      </Transition>
+    </RouterView>
     <BottomNav v-if="showNav" />
   </div>
 </template>
