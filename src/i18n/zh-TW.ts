@@ -13,6 +13,10 @@ export default {
   meal: { 早餐: '早餐', 午餐: '午餐', 晚餐: '晚餐', 點心: '點心' },
   today: {
     title: '今日訓練',
+    titleShort: '訓練',
+    weightTitleShort: '體重',
+    weightNone: '今天還沒記錄',
+    weightAria: '今天的體重（公斤）',
     dateWeek: '{date} 週{wd} · {week}',
     prevWeek: '上一週',
     nextWeek: '下一週',
@@ -32,6 +36,7 @@ export default {
       titleSyncing: '正在同步 {n} 筆紀錄…',
       body: '紀錄先存在這支手機，不會不見。連上網路後會自動再試。',
       retry: '重試',
+      retryAria: '{n} 筆還沒同步，點一下重試',
       retrying: '同步中',
     },
     pickDay: '選擇訓練日或有氧',
