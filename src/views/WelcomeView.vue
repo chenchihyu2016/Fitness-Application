@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { t } from '../i18n'
+import { locale, t } from '../i18n'
 import { pickSheet } from '../lib/picker'
 import { markWelcomed } from '../lib/welcome'
 import { useAccountStore } from '../stores/account'
@@ -32,7 +32,11 @@ async function signIn() {
 async function choose() {
   error.value = ''
   try {
-    const doc = await pickSheet(account.token, t('settings.pickSheetTitle'))
+    const doc = await pickSheet(
+      await account.freshToken(),
+      t('settings.pickSheetTitle'),
+      locale.value,
+    )
     if (doc) {
       account.sheetUrl = doc.url || `https://docs.google.com/spreadsheets/d/${doc.id}/edit`
     }

@@ -4,10 +4,21 @@ import { useRoute } from 'vue-router'
 import BottomNav from './components/BottomNav.vue'
 import { useProgramStore } from './stores/program'
 import { useSheetDataStore } from './stores/sheetData'
+import { useAccountStore } from './stores/account'
+import { preloadPicker } from './lib/picker'
+import { watch } from 'vue'
 
 // Read the program and the sheet data as soon as the sheet is reachable, on any screen.
 useProgramStore()
 useSheetDataStore()
+
+// Load Google's file picker as soon as someone is signed in, so the button opens it at once.
+const account = useAccountStore()
+watch(
+  () => account.signedIn && !account.demo,
+  (on) => on && preloadPicker(),
+  { immediate: true },
+)
 
 const route = useRoute()
 const showNav = computed(() => route.meta.nav !== false)

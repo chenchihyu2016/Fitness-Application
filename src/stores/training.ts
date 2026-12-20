@@ -129,22 +129,6 @@ export const useTrainingStore = defineStore('training', () => {
     reps.value = Math.max(1, reps.value + d)
   }
 
-  /** The sheet row for a set, after the id column. Matches HEADERS['訓練Log']. */
-  function setRow(i: number, j: number, s: DoneSet) {
-    const p = lifts.value[i]
-    return [
-      log.value.date,
-      plan.value.week,
-      `DAY ${day.value}`,
-      p.name,
-      j + 1,
-      s.w,
-      s.r,
-      p.bw ? 'Y' : '',
-      s.note ?? '',
-    ]
-  }
-
   /** A weight as the user writes it in the program: BW, -9 (assisted), 50. */
   const sheetKg = (w: number, bw?: boolean) =>
     bw ? (w === 0 ? 'BW' : w < 0 ? String(w) : `BW+${w}`) : w
@@ -171,20 +155,12 @@ export const useTrainingStore = defineStore('training', () => {
     if (job) useSyncStore().add(job)
   }
 
-  /** A row in 訓練Log for something that isn't a set (weight, cardio). */
-  function logRow(name: string, w: number | string, r: number | string, note: string) {
-    return [log.value.date, plan.value.week, `DAY ${day.value}`, name, '', w, r, '', note]
-  }
-
   function record() {
-    const sync = useSyncStore()
     const i = cur.value
     const p = lifts.value[i]
     if (!p) return
     const set: DoneSet = { id: uid('set-'), w: weight.value, r: reps.value }
     log.value.done[i] = [...done(i), set]
-    const j = log.value.done[i].length - 1
-    sync.add({ id: set.id, kind: 'append', tab: TABS.train, row: setRow(i, j, set) })
     addPlanJob(i)
     startRest(p.rest)
     // After the last planned set, move on to the next unfinished lift.
@@ -199,13 +175,11 @@ export const useTrainingStore = defineStore('training', () => {
   }
 
   function updateSet(j: number, w: number, r: number, note?: string) {
-    const sync = useSyncStore()
     const i = cur.value
     const sets = done(i).slice()
     if (!sets[j]) return
     sets[j] = { ...sets[j], w, r, note: note ?? sets[j].note }
     log.value.done[i] = sets
-    sync.add({ id: sets[j].id, kind: 'upsert', tab: TABS.train, row: setRow(i, j, sets[j]) })
     addPlanJob(i)
   }
 
@@ -221,21 +195,6 @@ export const useTrainingStore = defineStore('training', () => {
   function saveCardio(c: Omit<CardioRec, 'id'>) {
     const rec = { ...c, id: uid('cardio-') }
     log.value.cardio = [...log.value.cardio, rec]
-    const note = [
-      t('today.cardioMin', { n: c.min }),
-      c.type === '跑步' ? `${c.km} km` : t('today.cardioIntensity', { level: c.level }),
-    ].join(' · ')
-    useSyncStore().add({
-      id: rec.id,
-      kind: 'append',
-      tab: TABS.train,
-      row: logRow(
-        t('today.cardioName', { type: c.type }),
-        c.type === '跑步' ? c.km : '',
-        c.min,
-        note,
-      ),
-    })
   }
 
   function saveBodyweight(w: number) {
@@ -244,12 +203,6 @@ export const useTrainingStore = defineStore('training', () => {
     save('bodyweight', w)
     useGoalsStore().setWeight(w)
     const sync = useSyncStore()
-    sync.add({
-      id: `bw:${log.value.date}`,
-      kind: 'append',
-      tab: TABS.train,
-      row: logRow(t('today.bwName'), w, '', ''),
-    })
     // Also into the day's 體重 row of the program, keeping the rest of that line.
     const at = plan.value.days.find((d) => d.day === day.value)?.bwAt
     if (at && program.title) {

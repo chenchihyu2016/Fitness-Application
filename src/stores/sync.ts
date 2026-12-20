@@ -13,7 +13,16 @@ export type SyncStatus = 'ok' | 'syncing' | 'failed'
  * again with growing waits after a failure, whenever the phone comes back online, and on 重試.
  */
 export const useSyncStore = defineStore('sync', () => {
-  const queue = ref<QueueState>(load('queue', emptyQueue()))
+  // Writes for the 訓練Log and App飲食紀錄 tabs of an earlier version are dropped, so those
+  // tabs never get made.
+  const OLD_TABS = ['訓練Log', 'App飲食紀錄']
+  const saved = load<QueueState>('queue', emptyQueue())
+  const queue = ref<QueueState>({
+    ...saved,
+    jobs: saved.jobs.filter(
+      (j) => !OLD_TABS.includes(j.tab) && !String(j.tab).startsWith('常吃餐點'),
+    ),
+  })
   const status = ref<SyncStatus>(queue.value.jobs.some((j) => j.attempts > 0) ? 'failed' : 'ok')
   let timer: ReturnType<typeof setTimeout> | null = null
   let running = false

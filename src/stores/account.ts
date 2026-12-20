@@ -28,9 +28,9 @@ export const useAccountStore = defineStore('account', () => {
     load<Record<Provider, boolean>>('keySaved', { claude: false, openai: false }),
   )
   const planMapDate = ref(load('planMapDate', '12/1'))
-  /** The tab in the user's sheet that holds 常吃的餐點. */
-  const savedTab = ref(load('savedTab', '常吃餐點'))
-  watch(savedTab, (v) => save('savedTab', v))
+  /** The tab that gets each food entry, with its 餐別. */
+  const foodTab = ref(load('foodTab', '飲食紀錄'))
+  watch(foodTab, (v) => save('foodTab', v))
   const planRead = ref<PlanRead>('idle')
 
   // A real Google token lasts an hour; after that the user signs in again.
@@ -64,7 +64,7 @@ export const useAccountStore = defineStore('account', () => {
     keepDays: keepDays.value,
     provider: provider.value,
     planMapDate: planMapDate.value,
-    savedTab: savedTab.value,
+    foodTab: foodTab.value,
     locale: locale.value,
   })
   type Synced = ReturnType<typeof synced>
@@ -87,7 +87,7 @@ export const useAccountStore = defineStore('account', () => {
         if (typeof x.keepDays === 'number') keepDays.value = x.keepDays
         if (x.provider === 'claude' || x.provider === 'openai') provider.value = x.provider
         if (typeof x.planMapDate === 'string') planMapDate.value = x.planMapDate
-        if (typeof x.savedTab === 'string' && x.savedTab.trim()) savedTab.value = x.savedTab
+        if (typeof x.foodTab === 'string' && x.foodTab.trim()) foodTab.value = x.foodTab
         if (x.locale === 'zh-TW' || x.locale === 'en') setLocale(x.locale)
         applying = false
         loaded = true
@@ -110,7 +110,7 @@ export const useAccountStore = defineStore('account', () => {
     }
   }
 
-  watch([sheetUrl, folder, keepDays, provider, planMapDate, savedTab, locale], () => {
+  watch([sheetUrl, folder, keepDays, provider, planMapDate, foodTab, locale], () => {
     if (applying || !loaded) return
     if (pushTimer) clearTimeout(pushTimer)
     pushTimer = setTimeout(() => void pushSettings(), 800)
@@ -161,6 +161,10 @@ export const useAccountStore = defineStore('account', () => {
   const sheetId = computed(() => sheetIdFromUrl(sheetUrl.value))
   /** Whether Google lets this sign-in read the sheet. Checked for real, not just the link's shape. */
   const sheetAccess = ref<'unknown' | 'checking' | 'ok' | 'denied'>('unknown')
+  /** Why Google refused the sheet: expired sign-in, an API not turned on, or no access. */
+  const sheetError = ref<'' | 'expired' | 'disabled' | 'noAccess'>('')
+  /** Google's own words for the refusal, shown so the cause is visible. */
+  const sheetErrorText = ref('')
   watch(
     [sheetId, () => session.value?.accessToken],
     async ([id, token]) => {
@@ -174,7 +178,24 @@ export const useAccountStore = defineStore('account', () => {
           `https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=properties.title`,
           { headers: { Authorization: `Bearer ${token}` } },
         )
-        if (sheetId.value === id) sheetAccess.value = res.ok ? 'ok' : 'denied'
+        if (sheetId.value !== id) return
+        sheetAccess.value = res.ok ? 'ok' : 'denied'
+        sheetError.value = ''
+        sheetErrorText.value = ''
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as {
+            error?: { message?: string; status?: string; details?: { reason?: string }[] }
+          }
+          const reasons = (body.error?.details ?? []).map((d) => d.reason ?? '')
+          sheetErrorText.value = body.error?.message ?? `HTTP ${res.status}`
+          sheetError.value =
+            res.status === 401
+              ? 'expired'
+              : reasons.includes('SERVICE_DISABLED') ||
+                  /has not been used|is disabled/i.test(sheetErrorText.value)
+                ? 'disabled'
+                : 'noAccess'
+        }
       } catch {
         if (sheetId.value === id) sheetAccess.value = 'unknown'
       }
@@ -190,6 +211,18 @@ export const useAccountStore = defineStore('account', () => {
     () => signedIn.value && !demo.value && provider.value === 'claude' && keySaved.value.claude,
   )
   const token = computed(() => session.value?.accessToken ?? '')
+
+  /**
+   * A token that is good for a few more minutes. Google's token lasts an hour; an app left open
+   * longer would send an expired one (the picker then never loads), so ask Google for a new one.
+   */
+  async function freshToken(): Promise<string> {
+    const s = session.value
+    if (!s || s.demo) return ''
+    if (s.expiresAt - Date.now() > 3 * 60_000) return s.accessToken
+    session.value = await googleSignIn()
+    return session.value.accessToken
+  }
 
   async function signIn() {
     session.value = await googleSignIn()
@@ -240,7 +273,10 @@ export const useAccountStore = defineStore('account', () => {
     provider,
     keySaved,
     planMapDate,
-    savedTab,
+    foodTab,
+    freshToken,
+    sheetError,
+    sheetErrorText,
     planRead,
     signedIn,
     demo,

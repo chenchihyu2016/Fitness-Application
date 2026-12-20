@@ -21,6 +21,7 @@ interface PickerBuilder {
   setDeveloperKey(k: string): PickerBuilder
   setAppId(id: string): PickerBuilder
   setLocale(l: string): PickerBuilder
+  setOrigin(o: string): PickerBuilder
   setTitle(t: string): PickerBuilder
   setCallback(cb: (d: PickerData) => void): PickerBuilder
   build(): { setVisible(v: boolean): void }
@@ -47,15 +48,35 @@ function loadPicker(): Promise<void> {
     const s = document.createElement('script')
     s.src = 'https://apis.google.com/js/api.js'
     s.async = true
-    s.onload = () => w.gapi!.load('picker', () => resolve())
-    s.onerror = () => reject(new Error('picker-load'))
+    const timer = setTimeout(() => fail(new Error('picker-timeout')), 15_000)
+    const fail = (e: Error) => {
+      clearTimeout(timer)
+      loading = null
+      reject(e)
+    }
+    s.onload = () =>
+      w.gapi!.load('picker', () => {
+        clearTimeout(timer)
+        resolve()
+      })
+    s.onerror = () => fail(new Error('picker-load'))
     document.head.appendChild(s)
   })
   return loading
 }
 
+/** Starts loading the picker early, so the first tap on the button opens it at once. */
+export function preloadPicker() {
+  if (API_KEY) loadPicker().catch(() => {})
+}
+
 /** Opens the picker on the user's spreadsheets. Resolves with the picked sheet, or null. */
-export async function pickSheet(token: string, title: string): Promise<PickedDoc | null> {
+export async function pickSheet(
+  token: string,
+  title: string,
+  locale = 'zh-TW',
+): Promise<PickedDoc | null> {
+  if (!token) throw new Error('picker-token')
   await loadPicker()
   const p = (window as Win).google!.picker!
   const view = new p.DocsView(p.ViewId.SPREADSHEETS)
@@ -66,7 +87,8 @@ export async function pickSheet(token: string, title: string): Promise<PickedDoc
       .setOAuthToken(token)
       .setDeveloperKey(API_KEY)
       .setAppId(APP_ID)
-      .setLocale('zh-TW')
+      .setLocale(locale === 'en' ? 'en' : 'zh-TW')
+      .setOrigin(window.location.origin)
       .setTitle(title)
       .setCallback((d) => {
         if (d.action === p.Action.PICKED) resolve(d.docs?.[0] ?? null)

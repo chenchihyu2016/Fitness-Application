@@ -1,5 +1,5 @@
 export default {
-  app: { title: 'Workout Log' },
+  app: { title: 'Workout tracker' },
   nav: { today: 'Train', food: 'Food', form: 'Form', settings: 'Settings' },
   common: {
     wd: { 0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' },
@@ -10,7 +10,13 @@ export default {
   },
   cardioType: { 跑步: 'Running', 羽球: 'Badminton', 其他: 'Other' },
   intensity: { 輕: 'Light', 中: 'Moderate', 高: 'Hard' },
-  meal: { 早餐: 'Breakfast', 午餐: 'Lunch', 晚餐: 'Dinner', 點心: 'Snack' },
+  meal: {
+    早餐: 'Breakfast',
+    午餐: 'Lunch',
+    下午茶: 'Afternoon snack',
+    晚餐: 'Dinner',
+    宵夜: 'Late-night snack',
+  },
   today: {
     title: "Today's training",
     titleShort: 'Training',
@@ -57,8 +63,8 @@ export default {
     record: 'Log',
     progress: '{done} / {total} exercises',
     resting: 'Rest {time}',
-    finished: 'Done',
-    next: 'Up next',
+    liftsTitle: "Today's exercises",
+    cardioToday: "Today's cardio",
     cardioTitle: 'Log cardio',
     time: 'Time',
     minutes: '{n} min',
@@ -71,9 +77,9 @@ export default {
     intensity: 'Intensity',
     saveCardio: 'Log {type}',
     cardioNote: {
-      跑步: 'Written to the 訓練Log tab of your sheet: running {min} min, {km} km',
-      羽球: 'Written to the 訓練Log tab of your sheet: badminton {min} min',
-      其他: 'Written to the 訓練Log tab of your sheet: other cardio {min} min',
+      跑步: 'Kept on this phone: running {min} min, {km} km',
+      羽球: 'Kept on this phone: badminton {min} min',
+      其他: 'Kept on this phone: other cardio {min} min',
     },
     cardioRun: '{min} min · {km} km',
     cardioLevel: '{min} min · {level}',
@@ -109,7 +115,7 @@ export default {
     restNext: 'set {n} {w} × {r}',
     restNextDone: 'all done',
     syncNote:
-      'On sync this goes to 訓練Log and back into "{name}" on DAY {day} of this week\'s plan: weight {w}, reps {r}, sets {n}',
+      'On sync this goes back into "{name}" on DAY {day} of this week\'s plan: weight {w}, reps {r}, sets {n}',
     emptyDay: 'Nothing is planned for DAY {day}.',
     restDoneTitle: 'Rest is over',
     cardioMin: '{n} min',
@@ -191,7 +197,7 @@ export default {
       'This is a sample result. Sign in with Google and add a Claude key for real estimates.',
     aiError: "That didn't work. Take another photo, or enter it by hand.",
     eatenTitle: 'Eaten today',
-    eatenNote: 'Written to the App飲食紀錄 tab of your sheet',
+    eatenNote: "Written to that meal in today's block of the 飲食紀錄 tab",
     deleted: 'Deleted "{name}"',
     undo: 'Undo',
     del: 'Delete {name}',
@@ -237,11 +243,19 @@ export default {
       'This sign-in can only open sheets the app made or that you pick in Google\'s file picker, so a pasted link isn\'t enough. Tap "Choose a sheet from Google Drive" below.',
     planDemo: "The plan below is sample data; your sheet hasn't been read yet.",
     pickSheet: 'Choose a sheet from Google Drive',
-    savedTab: 'Tab for saved foods',
+    foodTab: 'Food tab',
     demoName: 'Demo user',
-    savedTabNote:
-      "Saved foods live in this tab of your sheet. The app creates it if it isn't there.",
+    foodTabNote:
+      "Food goes into that meal in the day's block of this tab; saved foods also live here in columns J to N (name, protein, carbs, fat, meals).",
     pickSheetTitle: 'Choose your training sheet',
+    googleSays: 'Google says: {text}',
+    sheetExpiredNote:
+      'Your sign-in expired after an hour. The button below signs you in again first, then lets you pick the sheet.',
+    sheetDisabledNote:
+      'The Google Sheets API is not turned on in the Google Cloud project. In Google Cloud Console, open APIs & Services, then Library, and enable the Google Sheets API, Google Drive API and Google Picker API.',
+    pickLoadFail:
+      "Google's file picker didn't load. Check your connection and try again; if it still fails, open the site directly in Safari or Chrome and pick there.",
+    pickNeedLogin: 'Sign in with Google first.',
     pickFail: "The picker didn't open. Make sure you're signed in and try again.",
     planLoaded: 'Read the first tab "{title}", {n} weeks',
     sheetOk: 'Connected · the app can read and write this sheet',
@@ -250,7 +264,7 @@ export default {
     notSignedIn: 'Not signed in',
     aiNotSet: "Not set up · meal estimates and form checks won't work yet",
     sheetNote:
-      "The plan is read from the first tab. Each set's weight, reps and set count go back into this week's plan in that tab, and into the 訓練Log tab. Food goes to App飲食紀錄 and goals to 目標設定; your own 飲食紀錄 tab is left alone. Uses the Google account you signed in with.",
+      "The plan is read from the first tab. Each set's weight, reps and set count go back into this week's plan in that tab, and body weight into the day's 體重 cell. Food goes into that meal in the day's block of the 飲食紀錄 tab, and saved foods with their meals sit in columns J to N of the same tab. Goals are kept in 目標設定. Uses the Google account you signed in with.",
     planTitle: 'Reading the plan',
     planStatus: 'First tab "{title}" · showing {week}',
     planNoSheet: 'No sheet read yet',

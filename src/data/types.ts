@@ -18,7 +18,7 @@ export interface Lift {
   bw?: boolean
   /** Rest between sets, in seconds. */
   rest: number
-  /** Newest earlier entry of this lift in 訓練Log, or null. */
+  /** Newest earlier entry of this lift in the program's earlier weeks, or null. */
   last: LastTime | null
   /** Where the lift's row is in the program tab: 1-based row, 0-based first column of the week. */
   at?: { row: number; col: number }
@@ -49,4 +49,4 @@ export interface Food {
 
 export type CardioType = '跑步' | '羽球' | '其他'
 export type Intensity = '輕' | '中' | '高'
-export type Meal = '早餐' | '午餐' | '晚餐' | '點心'
+export type Meal = '早餐' | '午餐' | '下午茶' | '晚餐' | '宵夜'

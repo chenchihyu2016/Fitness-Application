@@ -182,9 +182,6 @@ const cardioText = (c: { type: CardioType; min: number; km: number; level: Inten
     ? t('today.cardioRun', { min: c.min, km: c.km })
     : t('today.cardioLevel', { min: c.min, level: t(`intensity.${c.level}`) })
 const finished = computed(() => [
-  ...lifts.value
-    .map((e, i) => ({ key: `l${i}`, name: e.name, count: '', pick: () => training.go(i), i }))
-    .filter((e) => !(mode.value === 'lift' && e.i === cur.value) && training.isDone(e.i)),
   ...training.log.cardio.map((c) => ({
     key: c.id,
     name: t(`cardioType.${c.type}`),
@@ -193,11 +190,20 @@ const finished = computed(() => [
     i: -1,
   })),
 ])
-const upcoming = computed(() =>
-  lifts.value
-    .map((e, i) => ({ i, name: e.name, n: training.done(i).length, total: e.w.length }))
-    .filter((e) => e.i !== cur.value && !training.isDone(e.i)),
-)
+/*
+ * One list of today's lifts. Tapping a lift opens it right where it is (and closes the open
+ * one); tapping the open one closes it.
+ */
+const liftOpen = ref(true)
+const openLift = computed(() => (mode.value === 'lift' && liftOpen.value ? cur.value : -1))
+function toggleLift(i: number) {
+  if (openLift.value === i) {
+    liftOpen.value = false
+    return
+  }
+  training.go(i)
+  liftOpen.value = true
+}
 
 // Cardio
 const CARDIO: CardioType[] = ['跑步', '羽球', '其他']
@@ -480,17 +486,6 @@ function onDayPick(e: Event) {
             class="col"
             style="gap: 12px; padding-top: 12px"
           >
-            <div v-if="finished.length" class="col" style="gap: 6px">
-              <span class="label">{{ $t('today.finished') }}</span>
-              <TransitionGroup name="expand" tag="div" class="col" style="gap: 6px">
-                <button v-for="f in finished" :key="f.key" class="done-row" @click="f.pick()">
-                  <CheckIcon />
-                  <span class="grow">{{ f.name }}</span>
-                  <span class="sub">{{ f.count }}</span>
-                </button>
-              </TransitionGroup>
-            </div>
-
             <!-- Cardio -->
             <div v-if="mode === 'cardio'" class="card" style="gap: 14px">
               <span class="title">{{ $t('today.cardioTitle') }}</span>
@@ -549,207 +544,46 @@ function onDayPick(e: Event) {
               <span class="note">{{ cardioNote }}</span>
             </div>
 
+            <div v-if="mode === 'cardio' && finished.length" class="col" style="gap: 6px">
+              <span class="label">{{ $t('today.cardioToday') }}</span>
+              <TransitionGroup name="expand" tag="div" class="col" style="gap: 6px">
+                <button v-for="f in finished" :key="f.key" class="done-row" @click="f.pick()">
+                  <CheckIcon />
+                  <span class="grow">{{ f.name }}</span>
+                  <span class="sub">{{ f.count }}</span>
+                </button>
+              </TransitionGroup>
+            </div>
+
             <!-- Lifting -->
             <template v-else>
-              <p v-if="!p" class="sub">{{ $t('today.emptyDay', { day }) }}</p>
-              <div v-else class="card">
-                <div class="between" style="align-items: flex-start">
-                  <div class="col" style="gap: 2px; min-width: 0">
-                    <span class="title">{{ p.name }}</span>
-                    <span class="sub">{{ planLine }}</span>
-                    <span class="row" style="font-size: 13px; gap: 4px">
-                      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
-                        <circle
-                          cx="8"
-                          cy="8"
-                          r="6.5"
-                          fill="none"
-                          stroke="#8A857E"
-                          stroke-width="1.5"
-                        />
-                        <path
-                          d="M8 4.5V8l2.5 1.5"
-                          fill="none"
-                          stroke="#8A857E"
-                          stroke-width="1.5"
-                          stroke-linecap="round"
-                        />
-                      </svg>
-                      {{ lastLine }}
-                    </span>
-                  </div>
-                  <RouterLink to="/form" class="video-link" :aria-label="$t('today.videoAria')">
-                    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-                      <rect
-                        x="1.5"
-                        y="4"
-                        width="9"
-                        height="8"
-                        rx="2"
-                        fill="none"
-                        stroke="#D97757"
-                        stroke-width="1.6"
-                      />
-                      <path
-                        d="M10.5 7l4-2v6l-4-2"
-                        fill="none"
-                        stroke="#D97757"
-                        stroke-width="1.6"
-                        stroke-linejoin="round"
-                      />
-                    </svg>
-                    {{ $t('today.video') }}
-                  </RouterLink>
-                </div>
-
-                <div class="col" style="gap: 6px">
-                  <template v-for="(d, j) in mine" :key="d.id">
-                    <button
-                      v-if="edit?.j !== j"
-                      class="done-row"
-                      :aria-label="$t('today.editSet', { n: j + 1 })"
-                      @click="edit = { j, w: d.w, r: d.r }"
+              <p v-if="!lifts.length" class="sub">{{ $t('today.emptyDay', { day }) }}</p>
+              <div v-else class="col" style="gap: 0">
+                <span class="label" style="margin-bottom: 2px">{{ $t('today.liftsTitle') }}</span>
+                <div
+                  v-for="(l, i) in lifts"
+                  :key="plan.week + ':' + day + ':' + i"
+                  class="lift-item"
+                >
+                  <button class="lift-row" :aria-expanded="openLift === i" @click="toggleLift(i)">
+                    <CheckIcon v-if="training.isDone(i)" />
+                    <span v-else class="ring"></span>
+                    <span class="grow lift-name" :class="{ on: openLift === i }">{{ l.name }}</span>
+                    <span
+                      class="count"
+                      :class="{ part: training.done(i).length > 0 && !training.isDone(i) }"
+                      >{{ training.done(i).length }}/{{ l.w.length }}</span
                     >
-                      <CheckIcon />
-                      <span class="grow">{{ $t('today.setN', { n: j + 1 }) }}</span>
-                      <span style="font-size: 15px; color: var(--text-2)">
-                        {{ $t('today.setVal', { w: kg(d.w, p.bw), r: d.r }) }}
-                      </span>
-                      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-                        <path
-                          d="M10.5 2.5l3 3L6 13H3v-3z"
-                          fill="none"
-                          stroke="#8A857E"
-                          stroke-width="1.5"
-                          stroke-linejoin="round"
-                        />
-                      </svg>
-                    </button>
-                    <div v-else-if="edit" class="panel white">
-                      <span class="label-accent">{{ $t('today.editSet', { n: j + 1 }) }}</span>
-                      <div class="grid2">
-                        <Stepper
-                          soft
-                          :text="kg(edit.w, p.bw)"
-                          :less-label="$t('today.editLessW')"
-                          :more-label="$t('today.editMoreW')"
-                          @less="editW(-2.5)"
-                          @more="editW(2.5)"
-                        />
-                        <Stepper
-                          soft
-                          :text="$t('today.reps', { n: edit.r })"
-                          :less-label="$t('today.editLessR')"
-                          :more-label="$t('today.editMoreR')"
-                          @less="editR(-1)"
-                          @more="editR(1)"
-                        />
-                      </div>
-                      <div class="grid2">
-                        <button class="btn md ghost" @click="edit = null">
-                          {{ $t('common.cancel') }}
-                        </button>
-                        <button class="btn md dark" @click="saveEdit">
-                          {{ $t('today.updateSet', { n: j + 1 }) }}
-                        </button>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-
-                <div class="panel">
-                  <div class="between" style="align-items: baseline">
-                    <span class="label-accent">{{ setLabel }}</span>
-                    <span class="sub">{{ setLast }}</span>
-                  </div>
-                  <div class="grid2">
-                    <Stepper
-                      :text="kg(weight, p.bw)"
-                      :less-label="$t('today.lessW')"
-                      :more-label="$t('today.moreW')"
-                      @less="training.stepWeight(-2.5)"
-                      @more="training.stepWeight(2.5)"
-                    />
-                    <Stepper
-                      :text="$t('today.reps', { n: reps })"
-                      :less-label="$t('today.lessR')"
-                      :more-label="$t('today.moreR')"
-                      @less="training.stepReps(-1)"
-                      @more="training.stepReps(1)"
-                    />
-                  </div>
-                  <Transition name="fade" mode="out-in">
-                    <button v-if="!rest" class="btn" @click="record">
-                      {{ k < total ? $t('today.record') : $t('today.addSet') }}
-                    </button>
-                    <div v-else class="col" style="gap: 8px">
-                      <div
-                        class="rest-bar"
-                        role="timer"
-                        :aria-label="$t('today.restAria', { time: mmss(left) })"
-                      >
-                        <div :style="{ width: restPct + '%' }"></div>
-                        <span>
-                          <span style="font-size: 13px; font-weight: 500; color: var(--text-2)">{{
-                            $t('today.rest')
-                          }}</span>
-                          <span class="num">{{ mmss(left) }}</span>
-                        </span>
-                      </div>
-                      <div class="grid3">
-                        <button
-                          class="btn ghost"
-                          style="height: 40px; font-size: 15px"
-                          :aria-label="$t('today.restLessAria')"
-                          @click="training.shiftRest(-15)"
-                        >
-                          {{ $t('today.restLess') }}
-                        </button>
-                        <button
-                          class="btn ghost"
-                          style="height: 40px; font-size: 15px"
-                          :aria-label="$t('today.restMoreAria')"
-                          @click="training.shiftRest(15)"
-                        >
-                          {{ $t('today.restMore') }}
-                        </button>
-                        <button
-                          class="btn dark"
-                          style="height: 40px; font-size: 15px"
-                          @click="training.skipRest()"
-                        >
-                          {{ $t('today.skip') }}
-                        </button>
-                      </div>
-                      <span class="note">{{ restNote }}</span>
-                    </div>
-                  </Transition>
-                  <span class="note">{{ syncNote }}</span>
-                </div>
-
-                <div v-for="ps in pendingSets" :key="ps.label" class="pending-row">
-                  <span class="ring"></span>
-                  <span style="flex: 1">{{ ps.label }}</span>
-                  <span>{{ ps.val }}</span>
-                </div>
-              </div>
-
-              <div v-if="upcoming.length" class="col" style="gap: 6px">
-                <span class="label">{{ $t('today.next') }}</span>
-                <TransitionGroup name="expand" tag="div" class="col" style="gap: 6px">
-                  <button
-                    v-for="u in upcoming"
-                    :key="u.i"
-                    class="next-row"
-                    @click="training.go(u.i)"
-                  >
-                    <span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 500">{{
-                      u.name
-                    }}</span>
-                    <span class="count" :class="{ part: u.n > 0 }">{{ u.n }}/{{ u.total }}</span>
-                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                      class="chev"
+                      :class="{ flip: openLift === i }"
+                    >
                       <path
-                        d="M6 3l5 5-5 5"
+                        d="M3.5 6l4.5 4.5L12.5 6"
                         fill="none"
                         stroke="#8A857E"
                         stroke-width="1.8"
@@ -758,7 +592,196 @@ function onDayPick(e: Event) {
                       />
                     </svg>
                   </button>
-                </TransitionGroup>
+                  <Transition name="expand">
+                    <div v-if="openLift === i && p" class="lift-body">
+                      <div class="between" style="align-items: flex-start">
+                        <div class="col" style="gap: 2px; min-width: 0">
+                          <span class="sub">{{ planLine }}</span>
+                          <span class="row" style="font-size: 13px; gap: 4px">
+                            <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+                              <circle
+                                cx="8"
+                                cy="8"
+                                r="6.5"
+                                fill="none"
+                                stroke="#8A857E"
+                                stroke-width="1.5"
+                              />
+                              <path
+                                d="M8 4.5V8l2.5 1.5"
+                                fill="none"
+                                stroke="#8A857E"
+                                stroke-width="1.5"
+                                stroke-linecap="round"
+                              />
+                            </svg>
+                            {{ lastLine }}
+                          </span>
+                        </div>
+                        <RouterLink
+                          to="/form"
+                          class="video-link"
+                          :aria-label="$t('today.videoAria')"
+                        >
+                          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                            <rect
+                              x="1.5"
+                              y="4"
+                              width="9"
+                              height="8"
+                              rx="2"
+                              fill="none"
+                              stroke="#D97757"
+                              stroke-width="1.6"
+                            />
+                            <path
+                              d="M10.5 7l4-2v6l-4-2"
+                              fill="none"
+                              stroke="#D97757"
+                              stroke-width="1.6"
+                              stroke-linejoin="round"
+                            />
+                          </svg>
+                          {{ $t('today.video') }}
+                        </RouterLink>
+                      </div>
+
+                      <div class="col" style="gap: 6px">
+                        <template v-for="(d, j) in mine" :key="d.id">
+                          <button
+                            v-if="edit?.j !== j"
+                            class="done-row"
+                            :aria-label="$t('today.editSet', { n: j + 1 })"
+                            @click="edit = { j, w: d.w, r: d.r }"
+                          >
+                            <CheckIcon />
+                            <span class="grow">{{ $t('today.setN', { n: j + 1 }) }}</span>
+                            <span style="font-size: 15px; color: var(--text-2)">
+                              {{ $t('today.setVal', { w: kg(d.w, p.bw), r: d.r }) }}
+                            </span>
+                            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                              <path
+                                d="M10.5 2.5l3 3L6 13H3v-3z"
+                                fill="none"
+                                stroke="#8A857E"
+                                stroke-width="1.5"
+                                stroke-linejoin="round"
+                              />
+                            </svg>
+                          </button>
+                          <div v-else-if="edit" class="panel white">
+                            <span class="label-accent">{{
+                              $t('today.editSet', { n: j + 1 })
+                            }}</span>
+                            <div class="grid2">
+                              <Stepper
+                                soft
+                                :text="kg(edit.w, p.bw)"
+                                :less-label="$t('today.editLessW')"
+                                :more-label="$t('today.editMoreW')"
+                                @less="editW(-2.5)"
+                                @more="editW(2.5)"
+                              />
+                              <Stepper
+                                soft
+                                :text="$t('today.reps', { n: edit.r })"
+                                :less-label="$t('today.editLessR')"
+                                :more-label="$t('today.editMoreR')"
+                                @less="editR(-1)"
+                                @more="editR(1)"
+                              />
+                            </div>
+                            <div class="grid2">
+                              <button class="btn md ghost" @click="edit = null">
+                                {{ $t('common.cancel') }}
+                              </button>
+                              <button class="btn md dark" @click="saveEdit">
+                                {{ $t('today.updateSet', { n: j + 1 }) }}
+                              </button>
+                            </div>
+                          </div>
+                        </template>
+                      </div>
+
+                      <div class="panel">
+                        <div class="between" style="align-items: baseline">
+                          <span class="label-accent">{{ setLabel }}</span>
+                          <span class="sub">{{ setLast }}</span>
+                        </div>
+                        <div class="grid2">
+                          <Stepper
+                            :text="kg(weight, p.bw)"
+                            :less-label="$t('today.lessW')"
+                            :more-label="$t('today.moreW')"
+                            @less="training.stepWeight(-2.5)"
+                            @more="training.stepWeight(2.5)"
+                          />
+                          <Stepper
+                            :text="$t('today.reps', { n: reps })"
+                            :less-label="$t('today.lessR')"
+                            :more-label="$t('today.moreR')"
+                            @less="training.stepReps(-1)"
+                            @more="training.stepReps(1)"
+                          />
+                        </div>
+                        <Transition name="fade" mode="out-in">
+                          <button v-if="!rest" class="btn" @click="record">
+                            {{ k < total ? $t('today.record') : $t('today.addSet') }}
+                          </button>
+                          <div v-else class="col" style="gap: 8px">
+                            <div
+                              class="rest-bar"
+                              role="timer"
+                              :aria-label="$t('today.restAria', { time: mmss(left) })"
+                            >
+                              <div :style="{ width: restPct + '%' }"></div>
+                              <span>
+                                <span
+                                  style="font-size: 13px; font-weight: 500; color: var(--text-2)"
+                                  >{{ $t('today.rest') }}</span
+                                >
+                                <span class="num">{{ mmss(left) }}</span>
+                              </span>
+                            </div>
+                            <div class="grid3">
+                              <button
+                                class="btn ghost"
+                                style="height: 40px; font-size: 15px"
+                                :aria-label="$t('today.restLessAria')"
+                                @click="training.shiftRest(-15)"
+                              >
+                                {{ $t('today.restLess') }}
+                              </button>
+                              <button
+                                class="btn ghost"
+                                style="height: 40px; font-size: 15px"
+                                :aria-label="$t('today.restMoreAria')"
+                                @click="training.shiftRest(15)"
+                              >
+                                {{ $t('today.restMore') }}
+                              </button>
+                              <button
+                                class="btn dark"
+                                style="height: 40px; font-size: 15px"
+                                @click="training.skipRest()"
+                              >
+                                {{ $t('today.skip') }}
+                              </button>
+                            </div>
+                            <span class="note">{{ restNote }}</span>
+                          </div>
+                        </Transition>
+                        <span class="note">{{ syncNote }}</span>
+                      </div>
+
+                      <div v-for="ps in pendingSets" :key="ps.label" class="pending-row">
+                        <span class="ring"></span>
+                        <span style="flex: 1">{{ ps.label }}</span>
+                        <span>{{ ps.val }}</span>
+                      </div>
+                    </div>
+                  </Transition>
+                </div>
               </div>
             </template>
           </div>
@@ -769,6 +792,55 @@ function onDayPick(e: Event) {
 </template>
 
 <style scoped>
+.lift-item {
+  border-bottom: 1px solid #f1ebe5;
+}
+.lift-row {
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  color: var(--text);
+}
+.lift-name {
+  font-size: 15px;
+  font-weight: 500;
+  min-width: 0;
+}
+.lift-name.on {
+  font-weight: 700;
+}
+.lift-row .ring {
+  width: 16px;
+  height: 16px;
+  margin: 2px;
+  border-radius: 50%;
+  border: 2px solid #e4ddd6;
+  flex-shrink: 0;
+}
+.chev {
+  flex-shrink: 0;
+  transition: transform 200ms ease;
+}
+.chev.flip {
+  transform: rotate(180deg);
+}
+.lift-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chev {
+    transition: none;
+  }
+}
 .sync-btn {
   position: relative;
   width: 36px;

@@ -46,6 +46,7 @@ const settingsName = (sub: string) => `settings:${sub}`
 /** App settings that follow the Google account. Only these fields, as short strings or numbers. */
 const SETTING_FIELDS = {
   sheetUrl: 'string',
+  foodTab: 'string',
   folder: 'string',
   keepDays: 'number',
   provider: 'string',

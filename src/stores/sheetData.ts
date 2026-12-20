@@ -7,7 +7,8 @@ import { useFoodStore } from './food'
 import { useGoalsStore } from './goals'
 
 /**
- * Loads what the app keeps in the user's sheet besides the program (常吃的餐點 and 目標設定)
+ * Loads what the app keeps in the user's sheet besides the program (常吃的餐點 in the 飲食紀錄
+ * tab, and 目標設定)
  * once the sheet is reachable, so another device starts from the same data.
  */
 export const useSheetDataStore = defineStore('sheetData', () => {
@@ -19,12 +20,9 @@ export const useSheetDataStore = defineStore('sheetData', () => {
     status.value = 'reading'
     try {
       const client = new SheetsClient(account.token, account.sheetId)
-      const tab = account.savedTab.trim()
-      const [saved, goals] = await Promise.all([
-        tab ? client.readTab(tab) : Promise.resolve([]),
-        client.readTab(TABS.goals),
-      ])
-      useFoodStore().applySavedTab(saved)
+      const tab = account.foodTab.trim() || TABS.food
+      const [saved, goals] = await Promise.all([client.readSaved(tab), client.readTab(TABS.goals)])
+      useFoodStore().applySavedList(saved)
       useGoalsStore().applyTab(goals)
       status.value = 'ok'
     } catch {
@@ -33,7 +31,7 @@ export const useSheetDataStore = defineStore('sheetData', () => {
   }
 
   watch(
-    () => (account.sheetConnected && !account.demo ? `${account.sheetId}|${account.savedTab}` : ''),
+    () => (account.sheetConnected && !account.demo ? `${account.sheetId}|${account.foodTab}` : ''),
     (k) => {
       if (k) void read()
     },

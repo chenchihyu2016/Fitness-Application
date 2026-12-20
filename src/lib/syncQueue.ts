@@ -13,8 +13,8 @@ export type SheetTab = string
 /** Tabs the app writes. 飲食紀錄 in the user's sheet is their own formula template, so the app
  * keeps its food rows in a tab of its own and leaves that one alone. */
 export const TABS = {
-  train: '訓練Log',
-  food: 'App飲食紀錄',
+  /** The user's own food tab; the name can be changed in Settings. */
+  food: '飲食紀錄',
   goals: '目標設定',
   /** Marker for writes into the program tab; the job carries the exact range. */
   plan: '課表',
@@ -22,7 +22,7 @@ export const TABS = {
 
 /** append/upsert/delete: one row keyed by the id in column A. plan: row[0] is an A1 range and the
  * rest are the cells to put there. replace: rows become the whole tab. */
-export type JobKind = 'append' | 'upsert' | 'delete' | 'plan' | 'replace'
+export type JobKind = 'append' | 'upsert' | 'delete' | 'plan' | 'replace' | 'meal' | 'saved'
 
 export interface SyncJob {
   /** Record id. Same id = same row in the sheet. */
@@ -31,6 +31,8 @@ export interface SyncJob {
   tab: SheetTab
   /** Cells after the id column. Empty for deletes. */
   row: (string | number)[]
+  /** Header row for a tab whose name the user picks, when HEADERS has no entry for it. */
+  headers?: string[]
   /** replace: the whole table, header row first. */
   rows?: (string | number)[][]
   createdAt: number

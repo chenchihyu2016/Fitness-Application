@@ -14,7 +14,7 @@ import { useTrainingStore } from '../stores/training'
 const account = useAccountStore()
 const sync = useSyncStore()
 const training = useTrainingStore()
-const { sheetUrl, folder, keepDays, provider, savedTab } = storeToRefs(account)
+const { sheetUrl, folder, keepDays, provider, foodTab } = storeToRefs(account)
 
 const loginError = ref('')
 async function signIn() {
@@ -33,13 +33,30 @@ const pickError = ref('')
 async function choose() {
   pickError.value = ''
   try {
-    const doc = await pickSheet(account.token, t('settings.pickSheetTitle'))
+    const doc = await pickSheet(
+      await account.freshToken(),
+      t('settings.pickSheetTitle'),
+      locale.value,
+    )
     if (doc) sheetUrl.value = doc.url || `https://docs.google.com/spreadsheets/d/${doc.id}/edit`
-  } catch {
-    pickError.value = t('settings.pickFail')
+  } catch (e) {
+    const m = (e as Error).message
+    pickError.value =
+      m === 'picker-timeout' || m === 'picker-load'
+        ? t('settings.pickLoadFail')
+        : m === 'picker-token'
+          ? t('settings.pickNeedLogin')
+          : t('settings.pickFail')
   }
 }
 
+const deniedNote = computed(() =>
+  account.sheetError === 'expired'
+    ? t('settings.sheetExpiredNote')
+    : account.sheetError === 'disabled'
+      ? t('settings.sheetDisabledNote')
+      : t('settings.sheetDeniedNote'),
+)
 const sheetText = computed(() => {
   if (account.sheetConnected) return t('settings.sheetOk')
   if (account.sheetAccess === 'checking') return t('settings.sheetChecking')
@@ -190,8 +207,9 @@ async function signOut() {
               <StatusIcon :bad="!account.sheetConnected" />
               {{ sheetText }}
             </span>
-            <span v-if="account.sheetAccess === 'denied'" class="note">{{
-              $t('settings.sheetDeniedNote')
+            <span v-if="account.sheetAccess === 'denied'" class="note">{{ deniedNote }}</span>
+            <span v-if="account.sheetErrorText" class="note">{{
+              $t('settings.googleSays', { text: account.sheetErrorText })
             }}</span>
           </label>
           <button
@@ -206,9 +224,9 @@ async function signOut() {
           </p>
           <span class="note">{{ $t('settings.sheetNote') }}</span>
           <label class="col sub">
-            {{ $t('settings.savedTab') }}
-            <input v-model.lazy.trim="savedTab" class="field" type="text" />
-            <span class="note">{{ $t('settings.savedTabNote') }}</span>
+            {{ $t('settings.foodTab') }}
+            <input v-model.lazy.trim="foodTab" class="field" type="text" />
+            <span class="note">{{ $t('settings.foodTabNote') }}</span>
           </label>
 
           <div class="panel">
