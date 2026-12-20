@@ -5,6 +5,7 @@ import { isDemo, signIn as googleSignIn, signOut as googleSignOut } from '../lib
 import type { GoogleSession } from '../lib/googleAuth'
 import { sheetIdFromUrl } from '../lib/sheets'
 import { load, remove, save } from '../lib/storage'
+import { locale, setLocale } from '../i18n'
 
 export type Provider = 'claude' | 'openai'
 export type PlanRead = 'idle' | 'reading' | 'result'
@@ -26,6 +27,9 @@ export const useAccountStore = defineStore('account', () => {
     load<Record<Provider, boolean>>('keySaved', { claude: false, openai: false }),
   )
   const planMapDate = ref(load('planMapDate', '12/1'))
+  /** The tab in the user's sheet that holds 常吃的餐點. */
+  const savedTab = ref(load('savedTab', '常吃餐點'))
+  watch(savedTab, (v) => save('savedTab', v))
   const planRead = ref<PlanRead>('idle')
 
   // A real Google token lasts an hour; after that the user signs in again.
@@ -59,6 +63,8 @@ export const useAccountStore = defineStore('account', () => {
     keepDays: keepDays.value,
     provider: provider.value,
     planMapDate: planMapDate.value,
+    savedTab: savedTab.value,
+    locale: locale.value,
   })
   type Synced = ReturnType<typeof synced>
   const real = () => session.value !== null && !session.value.demo && !isDemo()
@@ -80,6 +86,8 @@ export const useAccountStore = defineStore('account', () => {
         if (typeof x.keepDays === 'number') keepDays.value = x.keepDays
         if (x.provider === 'claude' || x.provider === 'openai') provider.value = x.provider
         if (typeof x.planMapDate === 'string') planMapDate.value = x.planMapDate
+        if (typeof x.savedTab === 'string' && x.savedTab.trim()) savedTab.value = x.savedTab
+        if (x.locale === 'zh-TW' || x.locale === 'en') setLocale(x.locale)
         applying = false
         loaded = true
       } else {
@@ -101,7 +109,7 @@ export const useAccountStore = defineStore('account', () => {
     }
   }
 
-  watch([sheetUrl, folder, keepDays, provider, planMapDate], () => {
+  watch([sheetUrl, folder, keepDays, provider, planMapDate, savedTab, locale], () => {
     if (applying || !loaded) return
     if (pushTimer) clearTimeout(pushTimer)
     pushTimer = setTimeout(() => void pushSettings(), 800)
@@ -193,6 +201,7 @@ export const useAccountStore = defineStore('account', () => {
     provider,
     keySaved,
     planMapDate,
+    savedTab,
     planRead,
     signedIn,
     demo,

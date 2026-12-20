@@ -115,9 +115,13 @@ export function parseProgram(rows: string[][], today = new Date()): ProgramWeek[
         days.push(curDay)
         continue
       }
-      if (!curDay || !a || /^體重/.test(a) || /^動作/.test(a)) continue
+      if (!curDay || !a || /^動作/.test(a)) continue
+      if (/^體重/.test(a)) {
+        curDay.bwAt ??= { row: r + 1, col: c0, text: a }
+        continue
+      }
       const lift = parseLift((rows[r] ?? []).slice(c0, c0 + BLOCK) as string[])
-      if (lift) curDay.lifts.push(lift)
+      if (lift) curDay.lifts.push({ ...lift, at: { row: r + 1, col: c0 } })
     }
     const d1 = days.find((d) => d.day === 1)?.date
     const md1 = d1 ? monthDay(d1) : null
@@ -151,4 +155,39 @@ export function currentWeek(weeks: ProgramWeek[], today = new Date()): number {
   if (last !== -1) return last
   const anyDated = weeks.map((w) => !!w.start).lastIndexOf(true)
   return anyDated !== -1 ? anyDated : 0
+}
+
+/** 0 → A, 25 → Z, 26 → AA. */
+export function colLetter(i: number): string {
+  let s = ''
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26))
+    s = String.fromCharCode(65 + ((n - 1) % 26)) + s
+  return s
+}
+
+/** A1 range in a tab, with the tab name quoted. */
+export const a1 = (tab: string, col: number, row: number, toCol = col) =>
+  `'${tab.replace(/'/g, "''")}'!${colLetter(col)}${row}:${colLetter(toCol)}${row}`
+
+/**
+ * Last performance: the newest earlier week in the program that has this lift. The plan block
+ * holds what was done, because each set is written back into it.
+ */
+export function withLastTimes(weeks: ProgramWeek[]): ProgramWeek[] {
+  return weeks.map((w, wi) => ({
+    ...w,
+    days: w.days.map((d) => ({
+      ...d,
+      lifts: d.lifts.map((l) => {
+        for (let k = wi - 1; k >= 0; k--) {
+          for (const pd of weeks[k].days) {
+            const prev = pd.lifts.find((x) => x.name === l.name)
+            if (prev)
+              return { ...l, last: { date: pd.date || weeks[k].week, w: prev.w, r: prev.r } }
+          }
+        }
+        return l
+      }),
+    })),
+  }))
 }

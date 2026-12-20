@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { targets } from '../lib/nutrition'
 import type { GoalMode, Sex, Targets } from '../lib/nutrition'
 import { load, save } from '../lib/storage'
+import { TABS } from '../lib/syncQueue'
+import { useSyncStore } from './sync'
 
 /** What the user typed on 目標設定. Strings, so an empty box stays empty. */
 export interface GoalForm {
@@ -66,14 +68,55 @@ export const useGoalsStore = defineStore('goals', () => {
     return w > 0 ? Math.round(w * 2) : null
   })
 
+  /** Goals live in the 目標設定 tab of the user's sheet, one setting per row. */
+  const ROWS: [keyof GoalForm, string][] = [
+    ['mode', '目標類型'],
+    ['height', '身高 cm'],
+    ['age', '年齡'],
+    ['weight', '目前體重 kg'],
+    ['goal', '目標體重 kg'],
+    ['sex', '生理性別'],
+    ['level', '活動量係數'],
+    ['pace', '每週想減 kg'],
+    ['bulkPace', '每月想增 kg'],
+  ]
+  function push() {
+    useSyncStore().add({
+      id: `goals:${TABS.goals}`,
+      kind: 'replace',
+      tab: TABS.goals,
+      row: [],
+      rows: [['項目', '值'], ...ROWS.map(([k, label]) => [label, String(saved.value[k] ?? '')])],
+    })
+  }
+  function applyTab(rows: string[][]) {
+    const byLabel = new Map(
+      rows.slice(1).map((r) => [String(r[0] ?? '').trim(), String(r[1] ?? '').trim()]),
+    )
+    if (!byLabel.size) return push()
+    const next: GoalForm = { ...saved.value }
+    for (const [k, label] of ROWS) {
+      const v = byLabel.get(label)
+      if (v === undefined || v === '') continue
+      if (k === 'level' || k === 'pace' || k === 'bulkPace')
+        next[k] = Number(v) || (next[k] as number)
+      else if (k === 'sex') next.sex = v === 'm' || v === 'f' ? v : next.sex
+      else if (k === 'mode') next.mode = v === 'cut' || v === 'bulk' || v === 'keep' ? v : next.mode
+      else next[k] = v
+    }
+    saved.value = next
+  }
+
   function store(form: GoalForm) {
     saved.value = { ...form }
+    push()
   }
 
   /** The newest body weight from the training screen becomes the current weight. */
   function setWeight(kg: number) {
     saved.value = { ...saved.value, weight: String(kg) }
+    push()
   }
 
-  return { saved, current, protein, store, setWeight }
+  return { saved, current, protein, store, setWeight, applyTab }
 })

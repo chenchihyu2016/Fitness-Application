@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { currentWeek, parseProgram } from '../lib/program'
+import { currentWeek, parseProgram, withLastTimes } from '../lib/program'
 import type { ProgramWeek } from '../lib/program'
 import { load, save } from '../lib/storage'
 import { useAccountStore } from './account'
@@ -53,7 +53,7 @@ export const useProgramStore = defineStore('program', () => {
       const res = await fetch(`${API}/${id}/values/${range}`, { headers })
       if (!res.ok) throw new Error(`values ${res.status}`)
       const v = (await res.json()) as { values?: string[][] }
-      const parsed = parseProgram(v.values ?? [])
+      const parsed = withLastTimes(parseProgram(v.values ?? []))
       cache.value = { sheetId: id, title: first.title, readAt: Date.now(), weeks: parsed }
       selected.value = currentWeek(parsed)
       status.value = 'ok'

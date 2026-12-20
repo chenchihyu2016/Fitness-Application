@@ -18,12 +18,16 @@ export interface Lift {
   rest: number
   /** Newest earlier entry of this lift in 訓練Log, or null. */
   last: LastTime | null
+  /** Where the lift's row is in the program tab: 1-based row, 0-based first column of the week. */
+  at?: { row: number; col: number }
 }
 
 export interface PlanDay {
   day: number
   date: string
   lifts: Lift[]
+  /** The day's 體重 row in the program tab, and its text as written. */
+  bwAt?: { row: number; col: number; text: string }
 }
 
 export interface WeekPlan {

@@ -2,6 +2,12 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import BottomNav from './components/BottomNav.vue'
+import { useProgramStore } from './stores/program'
+import { useSheetDataStore } from './stores/sheetData'
+
+// Read the program and the sheet data as soon as the sheet is reachable, on any screen.
+useProgramStore()
+useSheetDataStore()
 
 const route = useRoute()
 const showNav = computed(() => route.meta.nav !== false)

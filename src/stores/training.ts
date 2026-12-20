@@ -2,12 +2,14 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { DEMO_PLAN } from '../data/demo'
 import type { CardioType, Intensity, Lift } from '../data/types'
-import { kg, lowestWeight, round1, shortKg, ymd } from '../lib/format'
+import { kg, lowestWeight, round1, ymd } from '../lib/format'
 import { uid } from '../lib/id'
 import { load, save } from '../lib/storage'
 import { t } from '../i18n'
 import { useGoalsStore } from './goals'
 import { useProgramStore } from './program'
+import { a1 } from '../lib/program'
+import { TABS } from '../lib/syncQueue'
 import { useSyncStore } from './sync'
 
 export interface DoneSet {
@@ -143,22 +145,35 @@ export const useTrainingStore = defineStore('training', () => {
     ]
   }
 
-  /** Each set also goes back into this week's plan row for the lift (weights, reps, set count). */
+  /** A weight as the user writes it in the program: BW, -9 (assisted), 50. */
+  const sheetKg = (w: number, bw?: boolean) =>
+    bw ? (w === 0 ? 'BW' : w < 0 ? String(w) : `BW+${w}`) : w
+
+  /** Each set also goes back into this week's plan row for the lift: weights, reps, set count. */
   function planJob(i: number) {
     const p = lifts.value[i]
+    if (!p?.at || !program.title) return null
     const sets = done(i)
     return {
-      id: `plan:${log.value.date}:${day.value}:${i}`,
+      id: `plan:${program.title}:${p.at.row}:${p.at.col}`,
       kind: 'plan' as const,
-      tab: '課表' as const,
+      tab: TABS.plan,
       row: [
-        `DAY ${day.value}`,
-        p.name,
-        sets.map((s) => shortKg(s.w, p.bw)).join(' - '),
+        a1(program.title, p.at.col + 1, p.at.row, p.at.col + 3),
+        sets.map((s) => sheetKg(s.w, p.bw)).join(' - '),
         sets.map((s) => s.r).join(' - '),
         sets.length,
       ],
     }
+  }
+  function addPlanJob(i: number) {
+    const job = planJob(i)
+    if (job) useSyncStore().add(job)
+  }
+
+  /** A row in 訓練Log for something that isn't a set (weight, cardio). */
+  function logRow(name: string, w: number | string, r: number | string, note: string) {
+    return [log.value.date, plan.value.week, `DAY ${day.value}`, name, '', w, r, '', note]
   }
 
   function record() {
@@ -169,8 +184,8 @@ export const useTrainingStore = defineStore('training', () => {
     const set: DoneSet = { id: uid('set-'), w: weight.value, r: reps.value }
     log.value.done[i] = [...done(i), set]
     const j = log.value.done[i].length - 1
-    sync.add({ id: set.id, kind: 'append', tab: '訓練Log', row: setRow(i, j, set) })
-    sync.add(planJob(i))
+    sync.add({ id: set.id, kind: 'append', tab: TABS.train, row: setRow(i, j, set) })
+    addPlanJob(i)
     startRest(p.rest)
     // After the last planned set, move on to the next unfinished lift.
     if (done(i).length === p.w.length) {
@@ -190,8 +205,8 @@ export const useTrainingStore = defineStore('training', () => {
     if (!sets[j]) return
     sets[j] = { ...sets[j], w, r, note: note ?? sets[j].note }
     log.value.done[i] = sets
-    sync.add({ id: sets[j].id, kind: 'upsert', tab: '訓練Log', row: setRow(i, j, sets[j]) })
-    sync.add(planJob(i))
+    sync.add({ id: sets[j].id, kind: 'upsert', tab: TABS.train, row: setRow(i, j, sets[j]) })
+    addPlanJob(i)
   }
 
   /** Adds a note (for example the form-check advice) to the newest set of the current lift. */
@@ -206,18 +221,20 @@ export const useTrainingStore = defineStore('training', () => {
   function saveCardio(c: Omit<CardioRec, 'id'>) {
     const rec = { ...c, id: uid('cardio-') }
     log.value.cardio = [...log.value.cardio, rec]
-    // Cardio goes into this week's plan block (training type, weekly totals), not a log tab.
+    const note = [
+      t('today.cardioMin', { n: c.min }),
+      c.type === '跑步' ? `${c.km} km` : t('today.cardioIntensity', { level: c.level }),
+    ].join(' · ')
     useSyncStore().add({
       id: rec.id,
-      kind: 'plan',
-      tab: '課表',
-      row: [
-        `DAY ${day.value}`,
-        c.type,
-        c.min,
+      kind: 'append',
+      tab: TABS.train,
+      row: logRow(
+        t('today.cardioName', { type: c.type }),
         c.type === '跑步' ? c.km : '',
-        c.type === '跑步' ? '' : c.level,
-      ],
+        c.min,
+        note,
+      ),
     })
   }
 
@@ -226,12 +243,26 @@ export const useTrainingStore = defineStore('training', () => {
     lastBodyweight.value = w
     save('bodyweight', w)
     useGoalsStore().setWeight(w)
-    useSyncStore().add({
+    const sync = useSyncStore()
+    sync.add({
       id: `bw:${log.value.date}`,
-      kind: 'plan',
-      tab: '課表',
-      row: [`DAY ${day.value}`, '體重', w],
+      kind: 'append',
+      tab: TABS.train,
+      row: logRow(t('today.bwName'), w, '', ''),
     })
+    // Also into the day's 體重 row of the program, keeping the rest of that line.
+    const at = plan.value.days.find((d) => d.day === day.value)?.bwAt
+    if (at && program.title) {
+      const text = /體重：[^｜|]*kg/.test(at.text)
+        ? at.text.replace(/體重：[^｜|]*kg/, `體重：${w} kg`)
+        : `體重：${w} kg`
+      sync.add({
+        id: `bwplan:${program.title}:${at.row}:${at.col}`,
+        kind: 'plan',
+        tab: TABS.plan,
+        row: [a1(program.title, at.col, at.row), text],
+      })
+    }
   }
 
   // Rest timer. The end time is absolute, so it survives the screen sleeping.

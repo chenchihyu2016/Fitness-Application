@@ -100,6 +100,10 @@ export default {
       '同步時寫進「訓練Log」，也回填本週課表 DAY {day} 的「{name}」：重量 {w}、次數 {r}、組數 {n}',
     emptyDay: 'DAY {day} 沒有安排動作。',
     restDoneTitle: '休息結束',
+    cardioMin: '{n} 分鐘',
+    cardioIntensity: '強度{level}',
+    cardioName: '有氧（{type}）',
+    bwName: '體重',
     restDoneBody: '下一組可以開始了',
   },
   food: {
@@ -220,6 +224,8 @@ export default {
       '目前的登入權限只能讀寫 App 自己建立或你在 Google 檔案選擇器裡選的試算表，貼連結還不夠。下一版會加上選擇器。',
     planDemo: '下面是示範資料，還沒有讀你的試算表。',
     pickSheet: '從 Google 雲端硬碟選試算表',
+    savedTab: '常吃餐點的分頁名稱',
+    savedTabNote: '常吃的餐點存在試算表的這個分頁，沒有的話 App 會自己建立。',
     pickSheetTitle: '選擇你的訓練試算表',
     pickFail: '選擇器沒有打開，請確認已登入後再試一次。',
     planLoaded: '已讀取第一個分頁「{title}」，共 {n} 週',
@@ -228,7 +234,7 @@ export default {
     notSignedIn: '未登入',
     aiNotSet: '未設定 · 飲食估算和動作檢視暫時不能用',
     sheetNote:
-      '課表讀第一個分頁的當週區塊，訓練紀錄寫進「訓練Log」分頁。用上面登入的 Google 帳號讀寫。',
+      '課表讀第一個分頁，每一組的重量、次數和組數寫回同一個分頁的當週課表，也記在「訓練Log」分頁。飲食記在「App飲食紀錄」，目標存在「目標設定」，你原本的「飲食紀錄」不會動到。用上面登入的 Google 帳號讀寫。',
     planTitle: '課表讀法',
     planStatus: '第一個分頁「增肌2026/11月」· 本週 {week} · 對照表 {date} 建立',
     planRead: '請 AI 重新讀課表',

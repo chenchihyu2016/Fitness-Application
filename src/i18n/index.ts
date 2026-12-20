@@ -13,11 +13,18 @@ function initial(): Locale {
     const saved = localStorage.getItem(KEY)
     if (saved === 'zh-TW' || saved === 'en') return saved
   } catch {}
-  // Traditional Chinese first; English is only partly translated and falls back to zh-TW.
-  return 'zh-TW'
+  // First visit: follow the browser. Any Chinese gets Traditional Chinese, anything else English.
+  const langs = typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language])
+  const first = langs.find(Boolean) ?? 'zh-TW'
+  return /^zh/i.test(first) ? 'zh-TW' : 'en'
 }
 
 export const locale = ref<Locale>(initial())
+export const LOCALES: Locale[] = ['zh-TW', 'en']
+
+export function setLocale(l: Locale) {
+  locale.value = l
+}
 
 const lookup = (lang: Locale, key: string): unknown =>
   key.split('.').reduce<unknown>((o, k) => (o as Dict | undefined)?.[k], DICTS[lang])

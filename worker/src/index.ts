@@ -50,6 +50,8 @@ const SETTING_FIELDS = {
   keepDays: 'number',
   provider: 'string',
   planMapDate: 'string',
+  savedTab: 'string',
+  locale: 'string',
 } as const
 
 export function cleanSettings(v: unknown): Record<string, string | number> | null {

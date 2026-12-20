@@ -7,9 +7,22 @@
  * Jobs are sent in order; the first failure stops the run and keeps the rest for the next try.
  */
 
-export type SheetTab = '訓練Log' | '飲食紀錄' | '課表'
+/** A tab name in the user's sheet. */
+export type SheetTab = string
 
-export type JobKind = 'append' | 'upsert' | 'delete' | 'plan'
+/** Tabs the app writes. 飲食紀錄 in the user's sheet is their own formula template, so the app
+ * keeps its food rows in a tab of its own and leaves that one alone. */
+export const TABS = {
+  train: '訓練Log',
+  food: 'App飲食紀錄',
+  goals: '目標設定',
+  /** Marker for writes into the program tab; the job carries the exact range. */
+  plan: '課表',
+} as const
+
+/** append/upsert/delete: one row keyed by the id in column A. plan: row[0] is an A1 range and the
+ * rest are the cells to put there. replace: rows become the whole tab. */
+export type JobKind = 'append' | 'upsert' | 'delete' | 'plan' | 'replace'
 
 export interface SyncJob {
   /** Record id. Same id = same row in the sheet. */
@@ -18,6 +31,8 @@ export interface SyncJob {
   tab: SheetTab
   /** Cells after the id column. Empty for deletes. */
   row: (string | number)[]
+  /** replace: the whole table, header row first. */
+  rows?: (string | number)[][]
   createdAt: number
   attempts: number
   lastError?: string

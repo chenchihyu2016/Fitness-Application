@@ -15,7 +15,7 @@ import { useTrainingStore } from '../stores/training'
 const account = useAccountStore()
 const sync = useSyncStore()
 const training = useTrainingStore()
-const { sheetUrl, folder, keepDays, provider, planRead } = storeToRefs(account)
+const { sheetUrl, folder, keepDays, provider, planRead, savedTab } = storeToRefs(account)
 
 const loginError = ref('')
 async function signIn() {
@@ -196,6 +196,11 @@ async function signOut() {
             {{ pickError }}
           </p>
           <span class="note">{{ $t('settings.sheetNote') }}</span>
+          <label class="col sub">
+            {{ $t('settings.savedTab') }}
+            <input v-model.lazy.trim="savedTab" class="field" type="text" />
+            <span class="note">{{ $t('settings.savedTabNote') }}</span>
+          </label>
 
           <div class="panel">
             <div class="col" style="gap: 2px">
