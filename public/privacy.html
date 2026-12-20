@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>隱私權政策｜健身紀錄</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <style>
+      body {
+        margin: 0;
+        font-family: 'Noto Sans TC', system-ui, sans-serif;
+        color: #1f1e1d;
+        background: #fff;
+        line-height: 1.7;
+      }
+      main {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 28px 0 8px;
+        color: #b4532f;
+      }
+      p,
+      li {
+        font-size: 15px;
+      }
+      .sub {
+        color: #6b6862;
+        font-size: 13px;
+      }
+      a {
+        color: #b4532f;
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid #ede6df;
+        margin: 40px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>隱私權政策</h1>
+      <p class="sub">健身紀錄（Fitness-Application）・最後更新：2026 年 12 月 20 日</p>
+
+      <p>
+        健身紀錄是一個讓你記錄重訓、飲食和動作的網頁 App。這份說明告訴你，App
+        會用到哪些資料、存在哪裡，以及怎麼收回權限。
+      </p>
+
+      <h2>Google 登入和權限</h2>
+      <ul>
+        <li>
+          你用 Google 帳號登入。App 會讀取你的名字、電子郵件和大頭貼，只用來在畫面上顯示你是誰。
+        </li>
+        <li>
+          App 只要求 Google Drive 的 <code>drive.file</code> 權限：只能讀寫你用這個 App
+          建立或親自選給它的檔案，看不到你 Drive 裡的其他檔案。
+        </li>
+      </ul>
+
+      <h2>你的訓練和飲食資料</h2>
+      <ul>
+        <li>你記錄的每一組訓練、體重和吃的東西，會寫進你自己的 Google 試算表。</li>
+        <li>還沒同步的紀錄會暫存在你手機或電腦的瀏覽器裡，同步完成後就會清掉。</li>
+        <li>這些資料不會存到我們自己的伺服器上。</li>
+      </ul>
+
+      <h2>照片和影片</h2>
+      <ul>
+        <li>
+          你為了估算營養或檢查動作而拍的照片和影片，會存進你自己 Google Drive 裡由 App
+          建立的資料夾，並依你在設定裡選的天數自動刪除。
+        </li>
+      </ul>
+
+      <h2>AI 功能和 API 金鑰</h2>
+      <ul>
+        <li>
+          要使用 AI 估算，你需要提供自己的 AI 服務 API 金鑰。金鑰會加密後存放在 App
+          的伺服器（Cloudflare KV），只綁定你的 Google 帳號，也只用來代你呼叫你選的 AI 服務。
+        </li>
+        <li>
+          當你使用 AI 功能時，該張照片或影片截圖會經過 App 的伺服器送到 AI 服務（例如
+          Anthropic）處理，結果直接回傳給你，App 不會保存這些圖片。AI
+          服務如何處理資料，依該服務的隱私權政策為準。
+        </li>
+      </ul>
+
+      <h2>我們不做的事</h2>
+      <ul>
+        <li>不販售、出租或分享你的資料給任何第三方。</li>
+        <li>不用你的資料投放廣告，也不做追蹤分析。</li>
+      </ul>
+
+      <h2>怎麼收回權限、刪除資料</h2>
+      <ul>
+        <li>
+          隨時可以到
+          <a href="https://myaccount.google.com/permissions"
+            >Google 帳戶的「第三方應用程式和服務」</a
+          >
+          移除這個 App 的存取權。
+        </li>
+        <li>你的試算表和照片都在你自己的 Google 帳戶裡，可以直接刪除。</li>
+        <li>在 App 的設定裡登出，會清掉存在這台裝置瀏覽器裡的資料。</li>
+      </ul>
+
+      <h2>聯絡我們</h2>
+      <p>有任何隱私相關問題，請寫信到 Google 登入畫面上顯示的開發者聯絡信箱。</p>
+
+      <hr />
+
+      <h1 lang="en">Privacy Policy (English summary)</h1>
+      <div lang="en">
+        <p>
+          Fitness-Application is a web app for logging workouts, meals and exercise form. You sign
+          in with Google. The app reads your name, email and profile picture only to show who is
+          signed in, and asks only for the <code>drive.file</code> scope, so it can access only
+          files that it created or that you picked for it.
+        </p>
+        <p>
+          Your workout and food records are written to your own Google Sheet. Records waiting to
+          sync are kept in your browser and cleared once synced. Photos and videos are stored in a
+          folder the app creates in your own Google Drive and are deleted after the number of days
+          you choose.
+        </p>
+        <p>
+          If you use AI features, you provide your own AI API key. It is stored encrypted in
+          Cloudflare KV, tied to your Google account, and used only to call the AI provider you
+          chose. Images you send for analysis pass through the app's server to that provider and are
+          not stored by the app.
+        </p>
+        <p>
+          We do not sell, rent or share your data, and we do not use it for ads or tracking. You can
+          revoke access at any time at
+          <a href="https://myaccount.google.com/permissions">your Google Account permissions page</a
+          >. For questions, write to the developer contact email shown on the Google sign-in screen.
+        </p>
+      </div>
+    </main>
+  </body>
+</html>

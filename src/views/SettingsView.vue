@@ -315,6 +315,9 @@ async function signOut() {
         </div>
         <span class="note">{{ $t('settings.switchNote') }}</span>
       </section>
+      <a class="privacy" href="/privacy" target="_blank" rel="noopener">{{
+        $t('settings.privacy')
+      }}</a>
     </div>
   </div>
 </template>
@@ -332,6 +335,13 @@ async function signOut() {
   align-items: center;
   justify-content: center;
   flex: none;
+}
+.privacy {
+  align-self: center;
+  font-size: 13px;
+  color: var(--text-2);
+  text-decoration: underline;
+  padding: 8px 0;
 }
 .goal-link {
   flex-direction: row;

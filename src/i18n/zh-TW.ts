@@ -226,6 +226,7 @@ export default {
     openaiSoon: '這一版還沒接上 GPT，選它的話飲食估算和動作檢視會先用示範結果。',
     goalsTitle: '個人目標',
     goalsLink: '目標設定',
+    privacy: '隱私權政策',
     goalsSub: '身高體重、目標體重、每日熱量與蛋白質',
     switch: '登出並切換帳號',
     confirmTitle: '確定要登出嗎？',
