@@ -55,7 +55,7 @@ yarn build        # 型別檢查並輸出 dist/
 npx wrangler kv namespace create AI_KEYS
 ```
 
-再把回傳的 id 填進 `worker/wrangler.jsonc` 裡註解掉的 `kv_namespaces` 那段，取消註解。沒有 KV 時 Worker 照樣能跑，只是不能存 AI 金鑰。
+已建立並填進 `worker/wrangler.jsonc` 的 `kv_namespaces`。KV 綁定要寫在設定檔裡：在 Cloudflare 後台加的綁定，下次部署會被設定檔蓋掉。密鑰（Secret）則不受部署影響。
 
 ## 部署到 Cloudflare
 

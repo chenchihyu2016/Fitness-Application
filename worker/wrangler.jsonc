@@ -14,7 +14,8 @@
   // .env.production). The Worker uses it to check that sign-in tokens were issued to this app.
   "vars": {
     "GOOGLE_CLIENT_ID": "699553809869-r9joutpsjih6ntkun2d43cn2scge7678.apps.googleusercontent.com"
-  }
-  // To store AI keys, create a KV namespace and add it here (see README):
-  // "kv_namespaces": [{ "binding": "AI_KEYS", "id": "<your KV namespace id>" }]
+  },
+  // Encrypted AI keys. KEY_ENCRYPTION_SECRET is a Worker secret set in the Cloudflare dashboard;
+  // it is never declared here, so deploys leave it in place.
+  "kv_namespaces": [{ "binding": "AI_KEYS", "id": "30c79cd4d88e47c2bcbb08dcc90acd9b" }]
 }
