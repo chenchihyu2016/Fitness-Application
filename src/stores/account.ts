@@ -76,6 +76,12 @@ export const useAccountStore = defineStore('account', () => {
     keySaved.value = { ...keySaved.value, [provider.value]: false }
   }
 
+  /** Deletes the stored key from the server. */
+  async function deleteKey() {
+    if (!demo.value) await api('ai/key/delete', token.value, { provider: provider.value })
+    keySaved.value = { ...keySaved.value, [provider.value]: false }
+  }
+
   // TODO(v2): call /api/ai/plan to read the plan sheet; for now it shows the demo result.
   function readPlan() {
     planRead.value = 'reading'
@@ -107,6 +113,7 @@ export const useAccountStore = defineStore('account', () => {
     signOut,
     saveKey,
     replaceKey,
+    deleteKey,
     readPlan,
     acceptPlan,
   }

@@ -2,7 +2,11 @@
  * One Worker serves the built app (dist/, via the ASSETS binding) and the API under /api.
  *
  * Secrets and bindings (none are committed; see README):
- * - KEY_ENCRYPTION_SECRET  wrangler secret: encrypts the users' AI keys
+ * - KEY_ENCRYPTION_SECRET  Worker secret: encrypts the users' AI keys. Only ever read from env;
+ *                          never in code or the repo.
+ *
+ * A decrypted key is used only inside this Worker to call the AI provider. No response ever
+ * contains a stored key, encrypted or not.
  * - GOOGLE_CLIENT_ID       var or secret: the OAuth client the app signs in with
  * - AI_KEYS                KV namespace: stores the encrypted keys
  */
@@ -73,6 +77,15 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
     if ((p !== 'claude' && p !== 'openai') || !key || key.length > 512) return fail(400, 'input')
     const sealed = await encrypt(env.KEY_ENCRYPTION_SECRET, key, user.sub)
     await env.AI_KEYS.put(keyName(user.sub, p), sealed)
+    return json({ ok: true })
+  }
+
+  if (path === '/api/ai/key/delete') {
+    if (!env.AI_KEYS) return fail(503, 'key-store-missing')
+    const b = await body<{ provider?: Provider }>(req)
+    const p = b?.provider
+    if (p !== 'claude' && p !== 'openai') return fail(400, 'input')
+    await env.AI_KEYS.delete(keyName(user.sub, p))
     return json({ ok: true })
   }
 

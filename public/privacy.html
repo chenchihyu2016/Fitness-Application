@@ -82,15 +82,28 @@
       </ul>
 
       <h2>AI 功能和 API 金鑰</h2>
+      <p>
+        使用 AI 估算時，你要在設定裡填入自己的 AI 服務 API 金鑰（Anthropic 或
+        OpenAI）。因為這是你的金鑰，我們這樣保管：
+      </p>
       <ul>
         <li>
-          要使用 AI 估算，你需要提供自己的 AI 服務 API 金鑰。金鑰會加密後存放在 App
-          的伺服器（Cloudflare KV），只綁定你的 Google 帳號，也只用來代你呼叫你選的 AI 服務。
+          金鑰從你的瀏覽器直接送到 App 的伺服器（Cloudflare Workers），不會存在你的手機或電腦上。
         </li>
         <li>
-          當你使用 AI 功能時，該張照片或影片截圖會經過 App 的伺服器送到 AI 服務（例如
-          Anthropic）處理，結果直接回傳給你，App 不會保存這些圖片。AI
-          服務如何處理資料，依該服務的隱私權政策為準。
+          伺服器用一組只存在 Cloudflare 密鑰設定裡的加密密鑰，以 AES-GCM 加密後，存進 Cloudflare
+          KV。這組加密密鑰不在程式碼裡，也不在 GitHub 上。
+        </li>
+        <li>加密後的金鑰綁定你的 Google 帳號，只有你登入後的請求能用到它。</li>
+        <li>
+          金鑰只在伺服器上解密，用來代你呼叫你選的 AI
+          服務。解密後的金鑰不會傳回瀏覽器、不會寫進紀錄，也不會給任何人。
+        </li>
+        <li>你隨時可以在設定裡按「刪除」，伺服器上的金鑰會立刻刪掉。</li>
+        <li>
+          使用 AI 功能時，照片或影片截圖會經過 App 的伺服器送到 AI 服務處理，結果直接回傳給你，App
+          不保存這些圖片。送給 AI 服務的內容適用該服務的條款和隱私權政策，費用也由你的 API
+          帳號支付。
         </li>
       </ul>
 
@@ -133,10 +146,15 @@
           you choose.
         </p>
         <p>
-          If you use AI features, you provide your own AI API key. It is stored encrypted in
-          Cloudflare KV, tied to your Google account, and used only to call the AI provider you
-          chose. Images you send for analysis pass through the app's server to that provider and are
-          not stored by the app.
+          If you use AI features, you enter your own AI API key (Anthropic or OpenAI) in the app's
+          settings. The key goes straight to the app's server (Cloudflare Workers) and is not kept
+          in your browser. The server encrypts it with AES-GCM using an encryption secret that lives
+          only in Cloudflare's secret settings, never in the code or on GitHub, and stores it in
+          Cloudflare KV, tied to your Google account. The key is decrypted only on the server to
+          call the AI provider you chose. It is never sent back to your browser, logged or shared.
+          You can delete it at any time from the app's settings. Images you send for analysis pass
+          through the app's server to that provider and are not stored by the app; what you send to
+          the provider is covered by its own terms and privacy policy.
         </p>
         <p>
           We do not sell, rent or share your data, and we do not use it for ads or tracking. You can

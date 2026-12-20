@@ -15,6 +15,7 @@ function memoryKv() {
     kv: {
       get: async (k: string) => m.get(k) ?? null,
       put: async (k: string, v: string) => void m.set(k, v),
+      delete: async (k: string) => void m.delete(k),
     } as unknown as KVNamespace,
   }
 }
@@ -51,6 +52,25 @@ describe('API', () => {
     const saved = store.get('key:u1:claude') ?? ''
     expect(saved.startsWith('v1.')).toBe(true)
     expect(saved).not.toContain('sk-test')
+  })
+
+  it('deletes the key and never returns it', async () => {
+    signedInAs('u1')
+    const { kv, store } = memoryKv()
+    const env: Env = { GOOGLE_CLIENT_ID: 'client-1', KEY_ENCRYPTION_SECRET: 's', AI_KEYS: kv }
+    const saved = await handleApi(
+      post('/api/ai/key', { provider: 'claude', key: 'sk-test' }),
+      env,
+      '/api/ai/key',
+    )
+    expect(await saved.text()).not.toContain('sk-test')
+    const res = await handleApi(
+      post('/api/ai/key/delete', { provider: 'claude' }),
+      env,
+      '/api/ai/key/delete',
+    )
+    expect(res.status).toBe(200)
+    expect(store.has('key:u1:claude')).toBe(false)
   })
 
   it('says when no key is saved yet', async () => {

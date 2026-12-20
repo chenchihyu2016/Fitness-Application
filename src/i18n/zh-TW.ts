@@ -227,9 +227,11 @@ export default {
     keySave: '加密後存到伺服器',
     keySet: '{label}已設定',
     keyReplace: '更換',
+    keyDelete: '刪除',
+    keyDeleteFail: '金鑰沒有刪除成功，請確認已用 Google 登入後再試一次。',
     keyFail: '金鑰沒有存成功，請確認已用 Google 登入後再試一次。',
     aiNote:
-      '飲食估算和動作檢視都用這個模型，不能另外選。用量照 API 計費，跟 Claude 的訂閱方案分開。',
+      '飲食估算和動作檢視都用這個模型，不能另外選。用量照 API 計費，跟 Claude 的訂閱方案分開。金鑰加密後存在伺服器，只在伺服器上解開來呼叫 AI，不會傳回瀏覽器，隨時可以刪除。',
     openaiSoon: '這一版還沒接上 GPT，選它的話飲食估算和動作檢視會先用示範結果。',
     goalsTitle: '個人目標',
     goalsLink: '目標設定',

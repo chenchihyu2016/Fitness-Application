@@ -42,6 +42,18 @@ function pickProvider(p: Provider) {
   key.value = ''
   keyError.value = ''
 }
+async function deleteKey() {
+  keyBusy.value = true
+  keyError.value = ''
+  try {
+    await account.deleteKey()
+  } catch {
+    keyError.value = t('settings.keyDeleteFail')
+  } finally {
+    keyBusy.value = false
+  }
+}
+
 async function saveKey() {
   if (!key.value.trim()) return
   keyBusy.value = true
@@ -275,10 +287,23 @@ async function signOut() {
               <span class="dot" style="background: var(--ok)"></span>
               {{ $t('settings.keySet', { label: keyLabel }) }}
             </span>
-            <button class="btn sm ghost" @click="account.replaceKey()">
-              {{ $t('settings.keyReplace') }}
-            </button>
+            <span class="row" style="gap: 6px">
+              <button class="btn sm ghost" @click="account.replaceKey()">
+                {{ $t('settings.keyReplace') }}
+              </button>
+              <button
+                class="btn sm ghost"
+                style="color: var(--danger)"
+                :disabled="keyBusy"
+                @click="deleteKey"
+              >
+                {{ $t('settings.keyDelete') }}
+              </button>
+            </span>
           </div>
+          <p v-if="keyError" class="sub" role="alert" style="margin: 0; color: var(--danger)">
+            {{ keyError }}
+          </p>
           <span class="note">{{ $t('settings.aiNote') }}</span>
           <span v-if="provider === 'openai'" class="note">{{ $t('settings.openaiSoon') }}</span>
         </div>
