@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { isDemo, signIn as googleSignIn, signOut as googleSignOut } from '../lib/googleAuth'
 import type { GoogleSession } from '../lib/googleAuth'
 import { sheetIdFromUrl } from '../lib/sheets'
+import { cleanup, ensureFolder, fileName, upload } from '../lib/drive'
 import { load, remove, save } from '../lib/storage'
 import { locale, setLocale } from '../i18n'
 
@@ -117,6 +118,44 @@ export const useAccountStore = defineStore('account', () => {
 
   if (real()) void pullSettings()
 
+  /** The Drive folder for photos and videos: checked for real by finding or making it. */
+  const folderStatus = ref<'unknown' | 'checking' | 'ok' | 'error'>('unknown')
+  let folderId: string | null = null
+  let cleaned = false
+  watch(
+    [folder, () => session.value?.accessToken],
+    async ([name, tok]) => {
+      folderId = null
+      if (!real() || !tok || !name.trim()) {
+        folderStatus.value = 'unknown'
+        return
+      }
+      folderStatus.value = 'checking'
+      try {
+        folderId = await ensureFolder(tok, name.trim())
+        folderStatus.value = 'ok'
+        if (!cleaned) {
+          cleaned = true
+          // Auto-delete: once per app start, photos and videos older than keepDays.
+          void cleanup(tok, folderId, keepDays.value).catch(() => {})
+        }
+      } catch {
+        folderStatus.value = 'error'
+      }
+    },
+    { immediate: true },
+  )
+
+  /** Saves a photo or video to the Drive folder. Quietly does nothing when Drive isn't set up. */
+  async function saveMedia(file: Blob, kind: string, ext: string, n?: number) {
+    if (!folderId || !session.value) return
+    try {
+      await upload(session.value.accessToken, folderId, file, fileName(kind, ext, n))
+    } catch {
+      // Not worth stopping the meal or form check for.
+    }
+  }
+
   const signedIn = computed(() => session.value !== null)
   const demo = computed(() => isDemo() || (session.value?.demo ?? false))
   const sheetId = computed(() => sheetIdFromUrl(sheetUrl.value))
@@ -208,6 +247,8 @@ export const useAccountStore = defineStore('account', () => {
     sheetId,
     sheetConnected,
     sheetAccess,
+    folderStatus,
+    saveMedia,
     aiReady,
     token,
     signIn,

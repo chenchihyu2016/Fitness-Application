@@ -49,7 +49,8 @@ async function onPick(e: Event) {
   error.value = ''
   saved.value = ''
   busy.value = true
-  // TODO(v2): upload the video to the user's Drive folder before analysing.
+  const ext = file.name.split('.').pop() || 'mp4'
+  void account.saveMedia(file, lift.value?.name ?? t('today.video'), ext)
   try {
     frames.value = await videoFrames(file)
     if (account.aiReady && lift.value) {

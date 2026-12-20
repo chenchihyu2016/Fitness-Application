@@ -65,6 +65,7 @@ function delPhoto(i: number) {
 async function sendPhotos() {
   if (!photos.value.length || busy.value) return
   const list = photos.value
+  list.forEach((p, i) => void account.saveMedia(p.file, t(`meal.${meal.value}`), 'jpg', i + 1))
   error.value = ''
   busy.value = 'meal'
   try {
@@ -162,7 +163,7 @@ async function onPick(kind: 'meal' | 'label', e: Event) {
   error.value = ''
   busy.value = kind
   panel.value = kind === 'label' ? 'label' : null
-  // TODO(v2): upload the photo to the user's Drive folder (設定 → 照片與影片的資料夾).
+  if (kind === 'label') void account.saveMedia(file, t('food.labelPhoto'), 'jpg')
   try {
     const r = await ask(kind, file)
     if (kind === 'meal') {

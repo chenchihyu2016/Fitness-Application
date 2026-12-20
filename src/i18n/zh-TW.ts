@@ -231,6 +231,7 @@ export default {
     planLoaded: '已讀取第一個分頁「{title}」，共 {n} 週',
     sheetOk: '已連線 · 可以讀寫這份試算表',
     folderOk: '已連線 · 照片和影片會存到這裡',
+    folderFail: '沒辦法建立或打開這個資料夾',
     notSignedIn: '未登入',
     aiNotSet: '未設定 · 飲食估算和動作檢視暫時不能用',
     sheetNote:

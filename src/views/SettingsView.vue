@@ -88,7 +88,15 @@ async function saveKey() {
   }
 }
 
-const folderOk = computed(() => account.signedIn && folder.value.trim() !== '')
+const folderOk = computed(() =>
+  account.demo ? account.signedIn && folder.value.trim() !== '' : account.folderStatus === 'ok',
+)
+const folderText = computed(() => {
+  if (folderOk.value) return t('settings.folderOk')
+  if (account.folderStatus === 'checking') return t('settings.sheetChecking')
+  if (account.folderStatus === 'error') return t('settings.folderFail')
+  return t('settings.notConnected')
+})
 
 const confirming = ref(false)
 const signingOut = ref(false)
@@ -263,10 +271,15 @@ async function signOut() {
 
           <label class="col sub">
             <span :class="{ 'bad-label': !folderOk }">{{ $t('settings.folder') }}</span>
-            <input v-model="folder" class="field" :class="{ bad: !folderOk }" type="text" />
+            <input
+              v-model.lazy.trim="folder"
+              class="field"
+              :class="{ bad: !folderOk }"
+              type="text"
+            />
             <span :class="folderOk ? 'ok-text' : 'bad-text'" role="status">
               <StatusIcon :bad="!folderOk" />
-              {{ folderOk ? $t('settings.folderOk') : $t('settings.notConnected') }}
+              {{ folderText }}
             </span>
           </label>
           <div class="between">
