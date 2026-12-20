@@ -86,6 +86,14 @@ export const DEMO_SAVED: Food[] = [
   { name: '雞胸肉', unit: '100 g', p: 23, c: 0, f: 2, k: 115 },
 ]
 
+/** How often each saved food was eaten at each meal, for the demo. */
+export const DEMO_MEAL_HISTORY: Record<string, Record<string, number>> = {
+  早餐: { 香蕉: 12, 乳清蛋白: 10, 魚油: 9, 無糖豆漿: 6 },
+  午餐: { 雞胸肉: 8, 茶葉蛋: 3 },
+  晚餐: { 雞胸肉: 5, 魚油: 4 },
+  點心: { 乳清蛋白: 7, 茶葉蛋: 6, 香蕉: 4 },
+}
+
 /** What the demo shows instead of a real AI answer. */
 export const DEMO_MEAL: Food = {
   name: '雞胸便當、燙青菜、半碗飯',

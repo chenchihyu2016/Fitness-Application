@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { DEMO_SAVED } from '../data/demo'
+import { DEMO_MEAL_HISTORY, DEMO_SAVED } from '../data/demo'
 import type { Food, Meal } from '../data/types'
 import { hm, round1, ymd } from '../lib/format'
 import { uid } from '../lib/id'
@@ -42,6 +42,24 @@ export const useFoodStore = defineStore('food', () => {
   const eaten = ref<Eaten[]>(load<Eaten[]>('eaten', []).filter((e) => e.date >= cutoff))
   const saved = ref<Food[]>(load('savedFoods', DEMO_SAVED))
   const undo = ref<{ e: Eaten; at: number } | null>(null)
+  /** How many times each saved food was eaten at each meal. */
+  const mealHistory = ref<Record<string, Record<string, number>>>(
+    load('mealHistory', DEMO_MEAL_HISTORY),
+  )
+  watch(mealHistory, (v) => save('mealHistory', v), { deep: true })
+
+  /** Saved foods eaten at this meal before, most often first. Other meals' foods stay out. */
+  function savedFor(meal: Meal): Food[] {
+    const count = (name: string) => mealHistory.value[meal]?.[name] ?? 0
+    return saved.value
+      .filter((f) => count(f.name) > 0)
+      .sort((a, b) => count(b.name) - count(a.name))
+  }
+
+  function bump(meal: Meal, name: string) {
+    const m = mealHistory.value[meal] ?? {}
+    mealHistory.value = { ...mealHistory.value, [meal]: { ...m, [name]: (m[name] ?? 0) + 1 } }
+  }
 
   watch(eaten, (v) => save('eaten', v), { deep: true })
   watch(saved, (v) => save('savedFoods', v), { deep: true })
@@ -75,7 +93,9 @@ export const useFoodStore = defineStore('food', () => {
     }
     eaten.value = [...eaten.value, e]
     undo.value = null
-    if (keep && !saved.value.some((f) => f.name === food.name)) saved.value = [...saved.value, food]
+    const isSaved = saved.value.some((f) => f.name === food.name)
+    if (keep && !isSaved) saved.value = [...saved.value, food]
+    if (keep || isSaved) bump(meal, food.name)
     useSyncStore().add({ id: e.id, kind: 'append', tab: '飲食紀錄', row: row(e) })
     return e
   }
@@ -100,5 +120,5 @@ export const useFoodStore = defineStore('food', () => {
     useSyncStore().add({ id: u.e.id, kind: 'upsert', tab: '飲食紀錄', row: row(u.e) })
   }
 
-  return { eaten, saved, undo, todays, totals, add, remove, restore }
+  return { eaten, saved, undo, todays, totals, mealHistory, savedFor, add, remove, restore }
 })

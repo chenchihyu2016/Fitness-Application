@@ -50,7 +50,7 @@ function back() {
           <path
             d="M10 3L5 8l5 5"
             fill="none"
-            stroke="#B4532F"
+            stroke="#D97757"
             stroke-width="1.8"
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -87,7 +87,7 @@ function back() {
       </div>
 
       <section class="col" style="gap: 8px">
-        <span class="label">{{ $t('goals.body') }}</span>
+        <h2 class="section-title">{{ $t('goals.body') }}</h2>
         <div class="grid2">
           <label class="col sub">
             {{ $t('goals.height') }}
@@ -125,7 +125,7 @@ function back() {
       </section>
 
       <section class="col" style="gap: 8px">
-        <span class="label">{{ $t('goals.activity') }}</span>
+        <h2 class="section-title">{{ $t('goals.activity') }}</h2>
         <button
           v-for="(l, i) in LEVELS"
           :key="l"
@@ -140,7 +140,7 @@ function back() {
       </section>
 
       <section class="col" style="gap: 8px">
-        <span class="label">{{ $t('goals.pace') }}</span>
+        <h2 class="section-title">{{ $t('goals.pace') }}</h2>
         <div class="grid3">
           <button
             v-for="v in PACES"

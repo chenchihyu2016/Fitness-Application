@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
+import StatusIcon from '../components/StatusIcon.vue'
 import Stepper from '../components/Stepper.vue'
 import { DEMO_PLAN_READ } from '../data/demo'
 import { t } from '../i18n'
@@ -55,6 +56,8 @@ async function saveKey() {
   }
 }
 
+const folderOk = computed(() => account.signedIn && folder.value.trim() !== '')
+
 const confirming = ref(false)
 const signingOut = ref(false)
 async function signOut() {
@@ -76,11 +79,14 @@ async function signOut() {
       <h1>{{ $t('settings.title') }}</h1>
     </div>
 
-    <div class="body" style="gap: 20px">
+    <div class="body" style="gap: 32px">
       <!-- Sign-in -->
       <section class="col" style="gap: 8px">
-        <span class="label">{{ $t('settings.login') }}</span>
+        <h2 class="section-title">{{ $t('settings.login') }}</h2>
         <div v-if="!account.signedIn" class="card">
+          <span class="bad-pill" role="status"
+            ><StatusIcon bad />{{ $t('settings.notSignedIn') }}</span
+          >
           <span style="font-size: 15px">{{ $t('settings.loginBody') }}</span>
           <button class="btn ghost" style="font-weight: 700" @click="signIn">
             <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -110,14 +116,15 @@ async function signOut() {
         <div v-else class="card" style="flex-direction: row; align-items: center">
           <span class="avatar">{{ initial }}</span>
           <span class="col" style="flex: 1; min-width: 0; gap: 0">
-            <span style="font-size: 15px; font-weight: 700">
+            <span class="row" style="font-size: 15px; font-weight: 700; gap: 6px">
+              <span class="dot" style="background: var(--ok)"></span>
               {{ account.demo ? $t('settings.demoSigned') : $t('settings.signedIn') }}
             </span>
             <span class="sub" style="overflow: hidden; text-overflow: ellipsis">{{
               account.session?.email || account.session?.name
             }}</span>
           </span>
-          <button class="btn sm ghost" style="color: var(--danger)" @click="confirming = true">
+          <button class="btn sm red" @click="confirming = true">
             {{ $t('settings.signOut') }}
           </button>
         </div>
@@ -125,33 +132,31 @@ async function signOut() {
 
       <!-- Sheet and Drive -->
       <section class="col" style="gap: 8px">
-        <span class="label">{{ $t('settings.sheetTitle') }}</span>
+        <h2 class="section-title">{{ $t('settings.sheetTitle') }}</h2>
         <div class="card">
           <label class="col sub">
-            <span class="between">
-              {{ $t('settings.sheetUrl') }}
-              <span class="row" style="gap: 6px">
-                <span
-                  class="dot"
-                  :style="{ background: account.sheetConnected ? 'var(--ok)' : 'var(--dash)' }"
-                ></span>
-                {{
-                  account.sheetConnected ? $t('settings.connected') : $t('settings.notConnected')
-                }}
-              </span>
-            </span>
+            <span :class="{ 'bad-label': !account.sheetConnected }">{{
+              $t('settings.sheetUrl')
+            }}</span>
             <input
               v-model.trim="sheetUrl"
               class="field"
+              :class="{ bad: !account.sheetConnected }"
               type="url"
               :placeholder="$t('settings.sheetPh')"
             />
+            <span :class="account.sheetConnected ? 'ok-text' : 'bad-text'" role="status">
+              <StatusIcon :bad="!account.sheetConnected" />
+              {{ account.sheetConnected ? $t('settings.sheetOk') : $t('settings.notConnected') }}
+            </span>
           </label>
           <span class="note">{{ $t('settings.sheetNote') }}</span>
 
           <div class="panel">
             <div class="col" style="gap: 2px">
-              <span class="label-accent">{{ $t('settings.planTitle') }}</span>
+              <span style="font-size: 15px; font-weight: 700; color: var(--text)">{{
+                $t('settings.planTitle')
+              }}</span>
               <span class="sub">{{ planStatus }}</span>
             </div>
             <template v-if="planRead === 'idle'">
@@ -201,8 +206,12 @@ async function signOut() {
           </div>
 
           <label class="col sub">
-            {{ $t('settings.folder') }}
-            <input v-model="folder" class="field" type="text" />
+            <span :class="{ 'bad-label': !folderOk }">{{ $t('settings.folder') }}</span>
+            <input v-model="folder" class="field" :class="{ bad: !folderOk }" type="text" />
+            <span :class="folderOk ? 'ok-text' : 'bad-text'" role="status">
+              <StatusIcon :bad="!folderOk" />
+              {{ folderOk ? $t('settings.folderOk') : $t('settings.notConnected') }}
+            </span>
           </label>
           <div class="between">
             <span style="font-size: 15px">{{ $t('settings.keepDays') }}</span>
@@ -222,7 +231,7 @@ async function signOut() {
 
       <!-- AI -->
       <section class="col" style="gap: 8px">
-        <span class="label">{{ $t('settings.aiTitle') }}</span>
+        <h2 class="section-title">{{ $t('settings.aiTitle') }}</h2>
         <div class="card">
           <div class="grid2">
             <button
@@ -241,6 +250,9 @@ async function signOut() {
             <span style="font-size: 15px; font-weight: 700">{{ MODEL_NAME[provider] }}</span>
           </div>
           <template v-if="!keySaved">
+            <span class="bad-pill" role="status"
+              ><StatusIcon bad />{{ $t('settings.aiNotSet') }}</span
+            >
             <label class="col sub">
               {{ keyLabel }}
               <input
@@ -274,7 +286,7 @@ async function signOut() {
 
       <!-- Goals -->
       <section class="col" style="gap: 8px">
-        <span class="label">{{ $t('settings.goalsTitle') }}</span>
+        <h2 class="section-title">{{ $t('settings.goalsTitle') }}</h2>
         <RouterLink to="/goals" class="card goal-link">
           <span class="col" style="flex: 1; gap: 2px">
             <span style="font-size: 15px; font-weight: 700; color: var(--text)">{{
@@ -297,7 +309,7 @@ async function signOut() {
 
       <!-- Switch account -->
       <section v-if="account.signedIn" class="col" style="gap: 8px">
-        <button class="btn md ghost" style="color: var(--danger)" @click="confirming = true">
+        <button class="btn md red" @click="confirming = true">
           {{ $t('settings.switch') }}
         </button>
         <span class="note">{{ $t('settings.switchNote') }}</span>
@@ -323,7 +335,7 @@ async function signOut() {
           </button>
           <button
             class="btn md"
-            style="background: var(--danger)"
+            style="background: var(--danger-bg)"
             :disabled="signingOut"
             @click="signOut"
           >

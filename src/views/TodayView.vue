@@ -207,7 +207,7 @@ function pickCardio() {
             <path
               d="M2 4l4 4 4-4"
               fill="none"
-              stroke="#B4532F"
+              stroke="#D97757"
               stroke-width="1.8"
               stroke-linecap="round"
             />
@@ -255,14 +255,14 @@ function pickCardio() {
         <path
           d="M3 13a4 4 0 0 1 1.2-7.8A5 5 0 0 1 14 6a3.5 3.5 0 0 1 2 6.4"
           fill="none"
-          stroke="#B4532F"
+          stroke="#D97757"
           stroke-width="1.6"
           stroke-linecap="round"
         />
         <path
           d="M10 10v4M10 16.5v.1"
           fill="none"
-          stroke="#B4532F"
+          stroke="#D97757"
           stroke-width="1.6"
           stroke-linecap="round"
         />
@@ -415,13 +415,13 @@ function pickCardio() {
                   height="8"
                   rx="2"
                   fill="none"
-                  stroke="#B4532F"
+                  stroke="#D97757"
                   stroke-width="1.6"
                 />
                 <path
                   d="M10.5 7l4-2v6l-4-2"
                   fill="none"
-                  stroke="#B4532F"
+                  stroke="#D97757"
                   stroke-width="1.6"
                   stroke-linejoin="round"
                 />

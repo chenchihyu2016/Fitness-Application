@@ -133,11 +133,14 @@ export default {
     savedTitle: '選一個常吃的餐點',
     savedSub: '不用拍照，直接帶入營養',
     savedMacros: '{unit} · {k} kcal · 蛋白質 {p} g',
+    savedTip: '{unit} · {k} 大卡 · 蛋白質 {p} 克',
+    savedEmpty:
+      '{meal}還沒有常吃的餐點。用拍餐點、拍營養標示或手動輸入記一次，勾「存成常吃的餐點」，下次就會出現在這裡。',
     less: '減少一份{name}',
     more: '增加一份{name}',
     add: '加入',
     savedNote:
-      '每一樣食物分開記，營養照「一份」計算，選幾份就乘幾倍。清單存在試算表的「常吃餐點」分頁，拍照估算過的餐點也可以存進來。',
+      '只列出你在這一餐吃過的食物，吃越多次排越前面，其他餐的不會混進來。每一樣食物分開記，營養照「一份」計算，選幾份就乘幾倍。',
     estimate: 'Claude 的估算',
     estimateMeta: '{meal} · {time}',
     mealPhoto: '餐點照片',
@@ -187,6 +190,10 @@ export default {
     sheetPh: 'https://docs.google.com/spreadsheets/d/…',
     connected: '已連線',
     notConnected: '未連線',
+    sheetOk: '已連線 · 可以讀寫這份試算表',
+    folderOk: '已連線 · 照片和影片會存到這裡',
+    notSignedIn: '未登入',
+    aiNotSet: '未設定 · 飲食估算和動作檢視暫時不能用',
     sheetNote:
       '課表讀第一個分頁的當週區塊，訓練紀錄寫進「訓練Log」分頁。用上面登入的 Google 帳號讀寫。',
     planTitle: '課表讀法',

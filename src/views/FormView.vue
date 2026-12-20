@@ -96,13 +96,13 @@ function saveNote() {
               height="8"
               rx="2"
               fill="none"
-              stroke="#B4532F"
+              stroke="#D97757"
               stroke-width="1.4"
             />
             <path
               d="M10.5 7l4-2v6l-4-2"
               fill="none"
-              stroke="#B4532F"
+              stroke="#D97757"
               stroke-width="1.4"
               stroke-linejoin="round"
             />

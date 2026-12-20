@@ -4,8 +4,8 @@
   --text: #1f1e1d;
   --text-2: #6b6862;
   --icon: #8a857e;
-  --accent: #b4532f;
-  --accent-hover: #8f3f22;
+  --accent: #d97757;
+  --accent-hover: #c2603f;
   --soft: #f6eee8;
   --soft-2: #fbf8f5;
   --soft-3: #fbf4ef;
@@ -15,7 +15,10 @@
   --dash: #c9c1b9;
   --rest: #f2c9b5;
   --ok: #3e8e5a;
-  --danger: #a3361c;
+  --danger: #a3361c; /* red text */
+  --danger-bg: #c2412a; /* red buttons and borders */
+  --ok-text: #2b6b40;
+  --info: #3a6ea5;
   --warn-bg: #fbede6;
   --warn-line: #ebc9b8;
   font-family: 'Noto Sans TC', system-ui, sans-serif;
@@ -313,4 +316,55 @@ h1 {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+/* Section titles, statuses and red buttons from the 12/20 design. */
+.section-title {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--accent);
+}
+.ok-text,
+.bad-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ok-text {
+  color: var(--ok-text);
+}
+.bad-text,
+.bad-label {
+  color: var(--danger);
+  font-weight: 700;
+}
+.field.bad {
+  border: 1.5px solid var(--danger-bg);
+}
+.bad-pill {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 16px;
+  background: #fbe9e4;
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn.red {
+  border: 0;
+  background: var(--danger-bg);
+  color: #ffffff;
+  font-weight: 700;
+}
+html,
+body {
+  overflow-x: hidden;
 }

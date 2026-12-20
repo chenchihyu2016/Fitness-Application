@@ -157,6 +157,9 @@ const mFields = computed(() => [
 const qty = reactive<Record<string, number>>({})
 const qtyOf = (name: string) => qty[name] ?? 1
 const setQty = (name: string, v: number) => (qty[name] = Math.max(1, Math.min(10, v)))
+const tip = ref<string | null>(null)
+/** "100 g" reads as "100 克" in the tooltip. */
+const gramsZh = (unit: string) => unit.replace(/(\d)\s*g\b/g, '$1 克')
 function addSaved(f: Food) {
   food.add(f, qtyOf(f.name), meal.value, 'saved')
   qty[f.name] = 1
@@ -186,7 +189,7 @@ function addSaved(f: Food) {
               <path
                 d="M6 3l5 5-5 5"
                 fill="none"
-                stroke="#B4532F"
+                stroke="#D97757"
                 stroke-width="1.8"
                 stroke-linecap="round"
                 stroke-linejoin="round"
@@ -369,11 +372,27 @@ function addSaved(f: Food) {
             {{ $t(`meal.${x}`) }}
           </button>
         </div>
-        <div v-for="f in food.saved" :key="f.name" class="saved-row">
-          <span class="col" style="flex: 1; min-width: 0; gap: 0">
-            <span style="font-size: 15px; font-weight: 500">{{ f.name }}</span>
-            <span class="note" style="line-height: 1.4">{{
-              $t('food.savedMacros', { unit: f.unit, k: f.k, p: f.p })
+        <div v-for="f in food.savedFor(meal)" :key="f.name" class="saved-row">
+          <span class="saved-name">
+            <button
+              class="tip-btn"
+              :aria-expanded="tip === f.name"
+              @click="tip = tip === f.name ? null : f.name"
+            >
+              {{ f.name }}
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="8" cy="8" r="6.5" fill="none" stroke="#3A6EA5" stroke-width="1.5" />
+                <path
+                  d="M8 7.2v3.8M8 5v.01"
+                  fill="none"
+                  stroke="#3A6EA5"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+            <span v-if="tip === f.name" role="tooltip" class="tip">{{
+              $t('food.savedTip', { unit: gramsZh(f.unit), k: f.k, p: f.p })
             }}</span>
           </span>
           <Stepper
@@ -386,6 +405,9 @@ function addSaved(f: Food) {
           />
           <button class="btn sm" @click="addSaved(f)">{{ $t('food.add') }}</button>
         </div>
+        <span v-if="!food.savedFor(meal).length" class="saved-empty">{{
+          $t('food.savedEmpty', { meal: $t(`meal.${meal}`) })
+        }}</span>
         <span class="note">{{ $t('food.savedNote') }}</span>
       </div>
 
@@ -431,30 +453,32 @@ function addSaved(f: Food) {
           <button @click="food.restore()">{{ $t('food.undo') }}</button>
         </div>
         <p v-if="!food.todays.length" class="sub">{{ $t('food.empty') }}</p>
-        <div v-for="e in food.todays" :key="e.id" class="eaten-row">
-          <div class="col" style="flex: 1; min-width: 0; gap: 0">
-            <span style="font-size: 15px; font-weight: 500">{{ e.name }}</span>
-            <span class="note" style="line-height: 1.4">{{
-              $t('food.eatenMeta', { meal: $t(`meal.${e.meal}`), time: e.time })
-            }}</span>
+        <div v-else class="eaten-list">
+          <div v-for="e in food.todays" :key="e.id" class="eaten-row">
+            <div class="col" style="flex: 1; min-width: 0; gap: 0">
+              <span style="font-size: 15px; font-weight: 500">{{ e.name }}</span>
+              <span class="note" style="line-height: 1.4">{{
+                $t('food.eatenMeta', { meal: $t(`meal.${e.meal}`), time: e.time })
+              }}</span>
+            </div>
+            <span class="sub" style="flex: none">{{ $t('food.proteinN', { n: e.p }) }}</span>
+            <button
+              class="del"
+              :aria-label="$t('food.del', { name: e.name })"
+              @click="food.remove(e.id)"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"
+                  fill="none"
+                  stroke="#8A857E"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
           </div>
-          <span class="sub" style="flex: none">{{ $t('food.proteinN', { n: e.p }) }}</span>
-          <button
-            class="del"
-            :aria-label="$t('food.del', { name: e.name })"
-            @click="food.remove(e.id)"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"
-                fill="none"
-                stroke="#8A857E"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </button>
         </div>
       </div>
     </div>
@@ -588,12 +612,68 @@ function addSaved(f: Food) {
   height: 32px;
   font-size: 18px;
 }
+.eaten-list {
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  overflow: hidden;
+}
 .eaten-row {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 52px;
+  padding: 0 6px 0 14px;
   border-bottom: 1px solid var(--line-3);
+}
+.eaten-row:last-child {
+  border-bottom: 0;
+}
+.saved-name {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.tip-btn {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  text-align: left;
+}
+.tip {
+  position: absolute;
+  left: 0;
+  top: calc(100% - 4px);
+  z-index: 5;
+  white-space: nowrap;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--info);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+.saved-empty {
+  min-height: 56px;
+  border-radius: 14px;
+  background: var(--soft-2);
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.6;
 }
 .del {
   flex: none;
