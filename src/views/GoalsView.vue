@@ -3,7 +3,8 @@ import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '../i18n'
 import { KCAL_PER_KG } from '../lib/nutrition'
-import { LEVELS, PACES, formTargets, useGoalsStore } from '../stores/goals'
+import { BULK_PACES, LEVELS, MODES, PACES, formTargets, useGoalsStore } from '../stores/goals'
+import type { GoalMode } from '../lib/nutrition'
 import type { GoalForm } from '../stores/goals'
 
 const goals = useGoalsStore()
@@ -14,15 +15,36 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 const savedFlash = ref(false)
 
 const protein = computed(() => (+form.weight > 0 ? Math.round(+form.weight * 2) : '—'))
-const deficit = computed(() =>
-  result.value
-    ? t('goals.kcal', { n: fmt(result.value.deficit) })
-    : t('goals.deficitApprox', { n: Math.round((form.pace * KCAL_PER_KG) / 7) }),
+const diffLabel = computed(() =>
+  form.mode === 'cut'
+    ? t('goals.deficit')
+    : form.mode === 'bulk'
+      ? t('goals.surplus')
+      : t('goals.keepDiff'),
 )
+const deficit = computed(() => {
+  if (form.mode === 'keep') return t('goals.kcal', { n: 0 })
+  if (result.value) return t('goals.kcal', { n: fmt(Math.abs(result.value.diff)) })
+  const change =
+    form.mode === 'cut' ? (form.pace * KCAL_PER_KG) / 7 : (form.bulkPace * KCAL_PER_KG) / 30
+  return t('goals.deficitApprox', { n: Math.round(change) })
+})
 const weeks = computed(() => {
+  if (form.mode === 'keep') return t('goals.keepWeeks')
+  if (form.mode === 'bulk') {
+    const gain = +form.goal - +form.weight
+    return gain > 0 ? t('goals.monthsN', { n: Math.ceil(gain / form.bulkPace) }) : '—'
+  }
   const lose = +form.weight - +form.goal
   return lose > 0 ? t('goals.weeksN', { n: Math.ceil(lose / form.pace) }) : '—'
 })
+function pickMode(m: GoalMode) {
+  const w = +form.weight
+  // Switching to bulk with a goal below today's weight starts the goal a little above it.
+  if (m === 'bulk' && w > 0 && +form.goal <= w) form.goal = String(w + 3)
+  if (m === 'cut' && w > 0 && +form.goal >= w) form.goal = String(w - 5)
+  form.mode = m
+}
 const kcalNote = computed(() => {
   const r = result.value
   if (!r) return t('goals.kcalNeed')
@@ -62,7 +84,24 @@ function back() {
       <span class="sub">{{ $t('goals.sub') }}</span>
     </div>
 
-    <div class="body" style="gap: 16px">
+    <div class="body" style="gap: 28px">
+      <section class="col" style="gap: 8px">
+        <h2 class="section-title" style="margin: 0">{{ $t('goals.modeTitle') }}</h2>
+        <div class="modes" role="radiogroup" :aria-label="$t('goals.modeTitle')">
+          <button
+            v-for="m in MODES"
+            :key="m"
+            role="radio"
+            :aria-checked="form.mode === m"
+            :class="{ on: form.mode === m }"
+            @click="pickMode(m)"
+          >
+            {{ $t(`goals.modes.${m}`) }}
+          </button>
+        </div>
+        <span class="sub" style="line-height: 1.5">{{ $t(`goals.modeNotes.${form.mode}`) }}</span>
+      </section>
+
       <div class="target">
         <span class="label">{{ $t('goals.daily') }}</span>
         <span class="row" style="align-items: baseline; gap: 6px">
@@ -76,7 +115,7 @@ function back() {
             <span class="stat">{{ protein }} g</span>
           </div>
           <div class="col" style="gap: 2px">
-            <span class="note">{{ $t('goals.deficit') }}</span>
+            <span class="note">{{ diffLabel }}</span>
             <span class="stat">{{ deficit }}</span>
           </div>
           <div class="col" style="gap: 2px">
@@ -108,7 +147,7 @@ function back() {
             <input v-model="form.weight" class="field" type="number" inputmode="decimal" />
             <span class="note">{{ $t('goals.weightAuto') }}</span>
           </label>
-          <label class="col sub">
+          <label v-if="form.mode !== 'keep'" class="col sub">
             {{ $t('goals.goal') }}
             <input v-model="form.goal" class="field" type="number" inputmode="decimal" />
           </label>
@@ -139,9 +178,22 @@ function back() {
         </button>
       </section>
 
-      <section class="col" style="gap: 8px">
-        <h2 class="section-title">{{ $t('goals.pace') }}</h2>
-        <div class="grid3">
+      <section v-if="form.mode !== 'keep'" class="col" style="gap: 8px">
+        <h2 class="section-title">
+          {{ form.mode === 'bulk' ? $t('goals.bulkPace') : $t('goals.pace') }}
+        </h2>
+        <div v-if="form.mode === 'bulk'" class="grid3">
+          <button
+            v-for="v in BULK_PACES"
+            :key="v"
+            class="btn md"
+            :class="{ ghost: form.bulkPace !== v }"
+            @click="form.bulkPace = v"
+          >
+            {{ $t('goals.paceN', { n: v }) }}
+          </button>
+        </div>
+        <div v-else class="grid3">
           <button
             v-for="v in PACES"
             :key="v"
@@ -152,6 +204,9 @@ function back() {
             {{ $t('goals.paceN', { n: v }) }}
           </button>
         </div>
+        <span class="note">{{
+          form.mode === 'bulk' ? $t('goals.bulkPaceNote') : $t('goals.paceNote')
+        }}</span>
       </section>
 
       <button class="btn" @click="save">
@@ -162,6 +217,28 @@ function back() {
 </template>
 
 <style scoped>
+.modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 26px;
+  background: var(--line-3);
+}
+.modes button {
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+.modes button.on {
+  background: var(--accent);
+  color: #ffffff;
+}
 .back {
   display: flex;
   align-items: center;

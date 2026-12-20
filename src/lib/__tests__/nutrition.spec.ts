@@ -39,6 +39,21 @@ describe('Mifflin-St Jeor', () => {
     expect(targets({ ...base, goal: 72 }).weeks).toBe(0)
   })
 
+  it('adds a small surplus for a bulk and never floors it', () => {
+    const t = targets({ ...base, mode: 'bulk', goal: 73, bulkPace: 0.5 })
+    expect(t.diff).toBeGreaterThan(0)
+    expect(t.kcal).toBe(Math.round((2253.28 + (0.5 * 7700) / 30) / 10) * 10)
+    expect(t.months).toBe(6)
+    expect(t.weeks).toBe(0)
+    expect(t.floored).toBe(false)
+  })
+
+  it('eats what it burns to keep', () => {
+    const t = targets({ ...base, mode: 'keep' })
+    expect(t.kcal).toBe(2250)
+    expect(t.weeks).toBe(0)
+  })
+
   it('counts calories from macros', () => {
     expect(kcalFromMacros(30, 40, 10)).toBe(370)
   })

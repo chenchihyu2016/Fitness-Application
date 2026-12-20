@@ -146,12 +146,17 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
         const r = await checkForm(apiKey, frames, String(b?.lift ?? ''), String(b?.set ?? ''))
         return json(r)
       }
-      const b = await body<{ image?: unknown }>(req)
+      const b = await body<{ image?: unknown; images?: unknown }>(req)
+      if (path === '/api/ai/meal') {
+        // One meal, seen in up to 4 photos.
+        const list = Array.isArray(b?.images) ? b.images : [b?.image]
+        const imgs = list.map(image)
+        if (!imgs.length || imgs.length > 4 || imgs.some((i) => !i)) return fail(400, 'input')
+        return json(await estimateMeal(apiKey, imgs as NonNullable<ReturnType<typeof image>>[]))
+      }
       const img = image(b?.image)
       if (!img) return fail(400, 'input')
-      const r =
-        path === '/api/ai/meal' ? await estimateMeal(apiKey, img) : await readLabel(apiKey, img)
-      return json(r)
+      return json(await readLabel(apiKey, img))
     } catch (e) {
       if (e instanceof Refused) return fail(422, 'refused')
       const status = (e as { status?: number }).status

@@ -17,8 +17,8 @@ const food = useFoodStore()
 const goals = useGoalsStore()
 const account = useAccountStore()
 
-type Panel = 'label' | 'manual' | 'saved' | null
-const panel = ref<Panel>(null)
+type Panel = 'photo' | 'label' | 'manual' | 'saved' | null
+const panel = ref<Panel>('photo')
 const meal = ref<Meal>(mealAt(new Date()))
 const open = (id: Exclude<Panel, null>) => {
   panel.value = panel.value === id ? null : id
@@ -45,6 +45,91 @@ const keep = ref(true)
 const lblQty = ref(1)
 const lblKeep = ref(true)
 const urls: string[] = []
+const albumInput = ref<HTMLInputElement | null>(null)
+/** Photos of one meal waiting to be sent. */
+const photos = ref<{ file: File; url: string }[]>([])
+const MAX_PHOTOS = 4
+function addPhotos(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  for (const file of files.slice(0, MAX_PHOTOS - photos.value.length)) {
+    const url = URL.createObjectURL(file)
+    urls.push(url)
+    photos.value = [...photos.value, { file, url }]
+  }
+}
+function delPhoto(i: number) {
+  photos.value = photos.value.filter((_, j) => j !== i)
+}
+async function sendPhotos() {
+  if (!photos.value.length || busy.value) return
+  const list = photos.value
+  error.value = ''
+  busy.value = 'meal'
+  try {
+    const r = await askMeal(list.map((p) => p.file))
+    estimate.value = { ...r, img: list[0].url, time: hm(new Date()), meal: meal.value }
+    photos.value = []
+    panel.value = null
+  } catch {
+    error.value = t('food.aiError')
+  } finally {
+    busy.value = null
+  }
+}
+async function askMeal(files: File[]): Promise<{ food: Food; demo: boolean }> {
+  if (!account.aiReady) {
+    await new Promise((r) => setTimeout(r, 900))
+    return { food: DEMO_MEAL, demo: true }
+  }
+  const images = await Promise.all(files.map(imageToBase64))
+  const r = await api<MealEstimate & { unit?: string }>('ai/meal', account.token, { images })
+  return {
+    food: {
+      name: r.name,
+      unit: r.unit ?? t('food.defaultUnit'),
+      p: r.protein,
+      c: r.carbs,
+      f: r.fat,
+      k: r.kcal,
+    },
+    demo: false,
+  }
+}
+function pickMode(e: Event) {
+  const v = (e.target as HTMLSelectElement).value as Exclude<Panel, null>
+  estimate.value = null
+  if (v === 'manual') return toggleManual()
+  panel.value = v
+}
+const addMode = computed(() => panel.value ?? 'photo')
+
+// Swipe a row left to show 刪除, like iPhone lists; swipe right or tap the row to close it.
+const swiped = ref<string | null>(null)
+let dragX: number | null = null
+let moved = false
+function startSwipe(ev: PointerEvent) {
+  dragX = ev.clientX
+}
+function onSwipe(id: string, ev: PointerEvent) {
+  const dx = ev.clientX - (dragX ?? ev.clientX)
+  dragX = null
+  moved = Math.abs(dx) > 8
+  if (dx < -30) swiped.value = id
+  else if (dx > 30 && swiped.value === id) swiped.value = null
+}
+function onRowTap() {
+  if (moved) {
+    moved = false
+    return
+  }
+  swiped.value = null
+}
+function removeEaten(id: string) {
+  swiped.value = null
+  food.remove(id)
+}
 onBeforeUnmount(() => urls.forEach((u) => URL.revokeObjectURL(u)))
 
 async function ask(kind: 'meal' | 'label', file: File): Promise<{ food: Food; demo: boolean }> {
@@ -217,41 +302,107 @@ function addSaved(f: Food) {
         </div>
       </div>
 
-      <div class="grid2" style="flex: none">
-        <button class="act primary" :disabled="busy !== null" @click="mealInput?.click()">
-          <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+      <label class="add-mode">
+        {{ $t('food.addFood') }}
+        <span class="select-wrap">
+          <select :value="addMode" :aria-label="$t('food.addFoodAria')" @change="pickMode">
+            <option value="photo">{{ $t('food.photo') }}</option>
+            <option value="label">{{ $t('food.label') }}</option>
+            <option value="saved">{{ $t('food.saved') }}</option>
+            <option value="manual">{{ $t('food.manual') }}</option>
+          </select>
+          <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true">
             <path
-              d="M3 6.5h3l1.5-2h5l1.5 2h3v9H3z"
+              d="M2 4l4 4 4-4"
               fill="none"
-              stroke="#FFFFFF"
-              stroke-width="1.6"
-              stroke-linejoin="round"
+              stroke="#D97757"
+              stroke-width="1.8"
+              stroke-linecap="round"
             />
-            <circle cx="10" cy="11" r="3" fill="none" stroke="#FFFFFF" stroke-width="1.6" />
           </svg>
-          {{ $t('food.photo') }}
+        </span>
+      </label>
+
+      <div v-if="panel === 'photo'" class="box accent">
+        <div class="col" style="gap: 2px">
+          <span style="font-size: 15px; font-weight: 700">{{ $t('food.photosTitle') }}</span>
+          <span class="note">{{ $t('food.photosSub') }}</span>
+        </div>
+        <div class="grid2">
+          <button
+            class="btn md ghost"
+            :disabled="photos.length >= MAX_PHOTOS"
+            @click="mealInput?.click()"
+          >
+            {{ $t('food.takePhoto') }}
+          </button>
+          <button
+            class="btn md ghost"
+            :disabled="photos.length >= MAX_PHOTOS"
+            @click="albumInput?.click()"
+          >
+            {{ $t('food.fromAlbum') }}
+          </button>
+        </div>
+        <div v-if="photos.length" class="photos">
+          <div v-for="(ph, i) in photos" :key="ph.url" class="photo">
+            <img :src="ph.url" :alt="$t('food.photoN', { n: i + 1 })" />
+            <button :aria-label="$t('food.delPhoto', { n: i + 1 })" @click="delPhoto(i)">
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <path
+                  d="M2 2l6 6M8 2l-6 6"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+          <button
+            v-if="photos.length < MAX_PHOTOS"
+            class="photo add"
+            :aria-label="$t('food.morePhotos')"
+            @click="albumInput?.click()"
+          >
+            <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M8 3v10M3 8h10"
+                fill="none"
+                stroke="#D97757"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <button class="btn" :disabled="!photos.length || busy !== null" @click="sendPhotos">
+          {{ photos.length ? $t('food.sendN', { n: photos.length }) : $t('food.send') }}
         </button>
-        <button
-          class="act"
-          :class="{ on: panel === 'label' }"
-          :disabled="busy !== null"
-          @click="labelInput?.click()"
-        >
-          {{ $t('food.label') }}
+      </div>
+
+      <div v-if="panel === 'label' && !label" class="box accent">
+        <button class="btn" :disabled="busy !== null" @click="labelInput?.click()">
+          {{ $t('food.takeLabel') }}
         </button>
-        <button class="act" :class="{ on: panel === 'saved' }" @click="open('saved')">
-          {{ $t('food.saved') }}
-        </button>
-        <button class="act" :class="{ on: panel === 'manual' }" @click="toggleManual">
-          {{ $t('food.manual') }}
-        </button>
+      </div>
+
+      <div class="sr-only">
         <input
           ref="mealInput"
           class="sr-only"
           type="file"
           accept="image/*"
           capture="environment"
-          @change="onPick('meal', $event)"
+          @change="addPhotos"
+        />
+        <input
+          ref="albumInput"
+          class="sr-only"
+          type="file"
+          accept="image/*"
+          multiple
+          @change="addPhotos"
         />
         <input
           ref="labelInput"
@@ -454,30 +605,30 @@ function addSaved(f: Food) {
         </div>
         <p v-if="!food.todays.length" class="sub">{{ $t('food.empty') }}</p>
         <div v-else class="eaten-list">
-          <div v-for="e in food.todays" :key="e.id" class="eaten-row">
-            <div class="col" style="flex: 1; min-width: 0; gap: 0">
-              <span style="font-size: 15px; font-weight: 500">{{ e.name }}</span>
-              <span class="note" style="line-height: 1.4">{{
-                $t('food.eatenMeta', { meal: $t(`meal.${e.meal}`), time: e.time })
-              }}</span>
-            </div>
-            <span class="sub" style="flex: none">{{ $t('food.proteinN', { n: e.p }) }}</span>
+          <div v-for="e in food.todays" :key="e.id" class="eaten-item">
             <button
-              class="del"
+              class="swipe-del"
+              :tabindex="swiped === e.id ? 0 : -1"
               :aria-label="$t('food.del', { name: e.name })"
-              @click="food.remove(e.id)"
+              @click="removeEaten(e.id)"
             >
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"
-                  fill="none"
-                  stroke="#8A857E"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              {{ $t('food.delShort') }}
             </button>
+            <div
+              class="eaten-row"
+              :style="{ transform: `translateX(${swiped === e.id ? -88 : 0}px)` }"
+              @pointerdown="startSwipe"
+              @pointerup="onSwipe(e.id, $event)"
+              @click="onRowTap"
+            >
+              <div class="col" style="flex: 1; min-width: 0; gap: 0">
+                <span style="font-size: 15px; font-weight: 500">{{ e.name }}</span>
+                <span class="note" style="line-height: 1.4">{{
+                  $t('food.eatenMeta', { meal: $t(`meal.${e.meal}`), time: e.time })
+                }}</span>
+              </div>
+              <span class="sub" style="flex: none">{{ $t('food.proteinN', { n: e.p }) }}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -617,16 +768,113 @@ function addSaved(f: Food) {
   border-radius: 14px;
   overflow: hidden;
 }
+.eaten-item {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-3);
+}
+.eaten-item:last-child {
+  border-bottom: 0;
+}
 .eaten-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 52px;
-  padding: 0 6px 0 14px;
-  border-bottom: 1px solid var(--line-3);
+  padding: 0 14px;
+  background: var(--bg);
+  touch-action: pan-y;
+  user-select: none;
+  transition: transform 0.25s ease;
 }
-.eaten-row:last-child {
-  border-bottom: 0;
+.swipe-del {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 88px;
+  border: 0;
+  background: var(--danger-bg);
+  color: #ffffff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+.add-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+  flex: none;
+}
+.select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.select-wrap select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 52px;
+  padding: 0 40px 0 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 26px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+.select-wrap svg {
+  position: absolute;
+  right: 18px;
+  pointer-events: none;
+}
+.box.accent {
+  border: 1.5px solid var(--accent);
+}
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.photo {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  background: var(--line-3);
+}
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.photo button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid #ffffff;
+  border-radius: 14px;
+  background: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.photo.add {
+  border: 1.5px dashed #d9cfc6;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .saved-name {
   flex: 1;

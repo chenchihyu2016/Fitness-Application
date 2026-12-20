@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { targets } from '../lib/nutrition'
-import type { Sex, Targets } from '../lib/nutrition'
+import type { GoalMode, Sex, Targets } from '../lib/nutrition'
 import { load, save } from '../lib/storage'
 
 /** What the user typed on 目標設定. Strings, so an empty box stays empty. */
@@ -13,6 +13,8 @@ export interface GoalForm {
   sex: Sex | null
   level: number
   pace: number
+  mode: GoalMode
+  bulkPace: number
 }
 
 const DEFAULT: GoalForm = {
@@ -23,10 +25,15 @@ const DEFAULT: GoalForm = {
   sex: null,
   level: 1.375,
   pace: 0.5,
+  mode: 'cut',
+  bulkPace: 0.5,
 }
 
 export const LEVELS = [1.2, 1.375, 1.55, 1.725] as const
 export const PACES = [0.25, 0.5, 0.75] as const
+/** Bulk: kg per month, a slow lean gain. */
+export const BULK_PACES = [0.5, 0.75, 1] as const
+export const MODES: GoalMode[] = ['cut', 'bulk', 'keep']
 
 /** Targets for a form, or null until height, age, weight and sex are filled in. */
 export function formTargets(f: GoalForm): Targets | null {
@@ -42,11 +49,14 @@ export function formTargets(f: GoalForm): Targets | null {
     sex: f.sex,
     level: f.level,
     pace: f.pace,
+    mode: f.mode,
+    bulkPace: f.bulkPace,
   })
 }
 
 export const useGoalsStore = defineStore('goals', () => {
-  const saved = ref<GoalForm>(load('goals', DEFAULT))
+  // Older saves have no mode yet: fill in the defaults.
+  const saved = ref<GoalForm>({ ...DEFAULT, ...load<Partial<GoalForm>>('goals', {}) })
   watch(saved, (v) => save('goals', v), { deep: true })
 
   const current = computed(() => formTargets(saved.value))

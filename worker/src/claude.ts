@@ -52,12 +52,12 @@ async function ask<T extends z.ZodType>(
   return msg.parsed_output as z.infer<T>
 }
 
-export function estimateMeal(apiKey: string, image: Image): Promise<Nutrition> {
+export function estimateMeal(apiKey: string, images: Image[]): Promise<Nutrition> {
   return ask(apiKey, Nutrition, [
-    img(image),
+    ...images.map(img),
     {
       type: 'text',
-      text: '這是一份餐點的照片。估算整份的營養：蛋白質、碳水、脂肪（公克）和熱量（大卡）。看不清楚的部分用台灣常見份量估計。',
+      text: `這${images.length > 1 ? ` ${images.length} 張` : ''}是同一餐的照片。估算整餐的營養：蛋白質、碳水、脂肪（公克）和熱量（大卡）。同一樣食物出現在多張照片裡只算一次。看不清楚的部分用台灣常見份量估計。`,
     },
   ])
 }
